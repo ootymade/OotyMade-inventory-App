@@ -1,4 +1,4 @@
--- BLOCK 4 of 7 — creates the six functions admins use to pin, edit,
+-- STAGE A, BLOCK 2 of 4 — creates the six functions admins use to pin, edit,
 -- hide and unhide. Every one checks team_members.role = 'admin' for
 -- itself before doing anything — a staff account calling one of these
 -- directly gets "Admin only", not just a hidden button in the app.
@@ -140,4 +140,4 @@ grant execute on function
 
 commit;
 
-select 'BLOCK 4 APPLIED' as status;
+select 'STAGE A BLOCK 2 APPLIED' as status;

@@ -8,11 +8,14 @@ import {
   unhideNotice,
   markNoticeSeen,
   listNoticeSeenBy,
+  describeTeamBoardError,
+  isTeamBoardNotSetUp,
+  TEAM_BOARD_NOT_SET_UP,
 } from '../../db/storage.js'
 import { useRealtimeRefresh } from '../../db/useRealtimeRefresh.js'
 import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
-import { PageHeader, Card, Button, Input, Textarea, Spinner, EmptyState, Badge } from '../../components/ui.jsx'
+import { PageHeader, Card, Button, Input, Textarea, Spinner, EmptyState, Badge, InlineNotice } from '../../components/ui.jsx'
 import { PinIcon } from '../../components/icons.jsx'
 
 const REALTIME_TABLES = ['team_notices', 'team_notice_seen']
@@ -23,12 +26,18 @@ function formatDate(iso) {
 
 function SeenBy({ noticeId, open }) {
   const [seenBy, setSeenBy] = useState(null)
+  const [error, setError] = useState('')
 
   useEffect(() => {
-    if (open) listNoticeSeenBy(noticeId).then(setSeenBy).catch(() => setSeenBy([]))
+    if (!open) return
+    setError('')
+    listNoticeSeenBy(noticeId)
+      .then(setSeenBy)
+      .catch((err) => setError(describeTeamBoardError(err, 'load who has seen this')))
   }, [open, noticeId])
 
   if (!open) return null
+  if (error) return <p className="mt-2 break-words text-xs text-danger-600">{error}</p>
   if (seenBy === null) return <Spinner className="mt-2 h-4 w-4 text-brand-600" />
   if (seenBy.length === 0) return <p className="mt-2 text-xs text-slate-400">No one has seen this yet</p>
   return <p className="mt-2 text-xs text-slate-400">Seen by {seenBy.map((s) => s.name).join(', ')}</p>
@@ -38,7 +47,10 @@ export default function TeamNoticeBoard() {
   const { member } = useTeamMember()
   const { push } = useToast()
   const [notices, setNotices] = useState(null)
-  const [available, setAvailable] = useState(true)
+  // 'loading' | 'ready' | 'not_setup' (tables missing) | 'error' (anything else)
+  const [status, setStatus] = useState('loading')
+  const [loadError, setLoadError] = useState('')
+  const [seenError, setSeenError] = useState('')
   const [body, setBody] = useState('')
   const [posting, setPosting] = useState(false)
   const [expanded, setExpanded] = useState(null)
@@ -47,21 +59,26 @@ export default function TeamNoticeBoard() {
   const [hidingId, setHidingId] = useState(null)
   const [hideReason, setHideReason] = useState('')
 
-  // If the Stage A tables haven't been created yet, fail quietly — an
-  // empty board, not a stuck spinner or a technical error on screen.
+  // A failed load is always shown (never turned into an empty board). If the
+  // Stage A tables haven't been created, status is 'not_setup'; any other
+  // failure is 'error' with the real message. A reload that fails keeps the
+  // notices already on screen instead of wiping them.
   const load = useCallback(async () => {
     try {
       const list = await listNotices()
       setNotices(list)
-      setAvailable(true)
+      setStatus('ready')
+      setLoadError('')
       if (member?.id) {
-        for (const n of list) {
-          markNoticeSeen(n.id, member.id).catch(() => {})
-        }
+        const results = await Promise.allSettled(list.map((n) => markNoticeSeen(n.id, member.id)))
+        const failed = results.find((r) => r.status === 'rejected')
+        setSeenError(failed ? describeTeamBoardError(failed.reason, "record that you've seen these notices") : '')
       }
-    } catch {
-      setNotices([])
-      setAvailable(false)
+    } catch (err) {
+      setStatus(isTeamBoardNotSetUp(err) ? 'not_setup' : 'error')
+      // not_setup shows the raw database message under the fixed headline
+      setLoadError(isTeamBoardNotSetUp(err) ? err.message : describeTeamBoardError(err, 'load the Team Board'))
+      if (isTeamBoardNotSetUp(err)) setNotices([])
     }
   }, [member?.id])
 
@@ -76,6 +93,10 @@ export default function TeamNoticeBoard() {
       push('Write something to post', { tone: 'error' })
       return
     }
+    if (!member?.id) {
+      push('Your sign-in is not linked to a team member, so you cannot post.', { tone: 'error' })
+      return
+    }
     setPosting(true)
     try {
       await createNotice(body, member)
@@ -83,7 +104,8 @@ export default function TeamNoticeBoard() {
       push('Posted', { tone: 'success' })
       load()
     } catch (err) {
-      push(err.message, { tone: 'error' })
+      // The text stays in the box so nothing typed is lost.
+      push(describeTeamBoardError(err, 'post the notice'), { tone: 'error' })
     } finally {
       setPosting(false)
     }
@@ -94,7 +116,7 @@ export default function TeamNoticeBoard() {
       await setNoticePinned(notice.id, !notice.pinned)
       load()
     } catch (err) {
-      push(err.message, { tone: 'error' })
+      push(describeTeamBoardError(err, notice.pinned ? 'unpin the notice' : 'pin the notice'), { tone: 'error' })
     }
   }
 
@@ -110,7 +132,7 @@ export default function TeamNoticeBoard() {
       push('Updated', { tone: 'success' })
       load()
     } catch (err) {
-      push(err.message, { tone: 'error' })
+      push(describeTeamBoardError(err, 'edit the notice'), { tone: 'error' })
     }
   }
 
@@ -130,7 +152,7 @@ export default function TeamNoticeBoard() {
       push('Hidden', { tone: 'success' })
       load()
     } catch (err) {
-      push(err.message, { tone: 'error' })
+      push(describeTeamBoardError(err, 'hide the notice'), { tone: 'error' })
     }
   }
 
@@ -140,7 +162,7 @@ export default function TeamNoticeBoard() {
       push('Unhidden', { tone: 'success' })
       load()
     } catch (err) {
-      push(err.message, { tone: 'error' })
+      push(describeTeamBoardError(err, 'unhide the notice'), { tone: 'error' })
     }
   }
 
@@ -148,7 +170,38 @@ export default function TeamNoticeBoard() {
     <div className="space-y-4 px-4 pb-8 pt-4">
       <PageHeader title="Team Board" back />
 
-      {member?.isAdmin && available && (
+      {status === 'not_setup' && (
+        <InlineNotice tone="warn" title={TEAM_BOARD_NOT_SET_UP}>
+          <p>
+            {member?.isAdmin
+              ? 'The Team Board tables have not been created in the database yet, so posting will fail until the setup SQL is applied.'
+              : 'Announcements and notes will work once an admin has set it up.'}
+          </p>
+          <p className="text-xs opacity-80">{loadError}</p>
+        </InlineNotice>
+      )}
+
+      {status === 'error' && (
+        <InlineNotice
+          tone="danger"
+          title="Could not load the Team Board"
+          action={
+            <Button size="sm" variant="outline" onClick={load}>
+              Try again
+            </Button>
+          }
+        >
+          {loadError}
+        </InlineNotice>
+      )}
+
+      {seenError && (
+        <InlineNotice tone="warn" title="Your seen status was not saved">
+          {seenError}
+        </InlineNotice>
+      )}
+
+      {member?.isAdmin && (
         <Card className="space-y-2">
           <Textarea rows={3} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Post an announcement..." />
           <p className="text-xs text-slate-400">Don't paste customer phone numbers or addresses here.</p>
@@ -158,9 +211,9 @@ export default function TeamNoticeBoard() {
         </Card>
       )}
 
-      {notices === null ? (
+      {status === 'loading' ? (
         <Spinner className="h-5 w-5 text-brand-600" />
-      ) : notices.length === 0 ? (
+      ) : notices === null || status === 'not_setup' || (status === 'error' && notices.length === 0) ? null : notices.length === 0 ? (
         <EmptyState
           title="No announcements yet"
           subtitle="Nothing posted so far. This board is announcements only — chat and file uploads aren't available here yet."

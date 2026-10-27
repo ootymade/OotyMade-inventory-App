@@ -1,4 +1,4 @@
-import { ChevronLeftIcon, SearchIcon } from './icons.jsx'
+import { AlertIcon, ChevronLeftIcon, SearchIcon } from './icons.jsx'
 import { useNavigate } from 'react-router-dom'
 import { useTeamMember } from '../context/TeamMemberContext.jsx'
 
@@ -154,6 +154,26 @@ export function EmptyState({ icon, title, subtitle, action }) {
       <p className="font-semibold text-slate-700">{title}</p>
       {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
       {action && <div className="mt-4">{action}</div>}
+    </div>
+  )
+}
+
+// Inline message block for "this didn't work / isn't set up" states, in the
+// same soft card style as everything else. tone: 'warn' (needs setup or
+// attention) or 'danger' (a real error). `action` is an optional Button.
+export function InlineNotice({ tone = 'warn', title, children, action, className = '' }) {
+  const tones = {
+    warn: 'bg-warn-50 ring-warn-500/30 text-warn-700',
+    danger: 'bg-danger-50 ring-danger-500/30 text-danger-700',
+  }
+  return (
+    <div role="alert" className={`flex items-start gap-3 rounded-[var(--radius-lg)] p-4 ring-1 ${tones[tone]} ${className}`}>
+      <AlertIcon className="mt-0.5 h-5 w-5 shrink-0" />
+      <div className="min-w-0 flex-1 space-y-1">
+        {title && <p className="text-sm font-bold">{title}</p>}
+        {children && <div className="break-words text-sm">{children}</div>}
+        {action && <div className="pt-2">{action}</div>}
+      </div>
     </div>
   )
 }

@@ -75,7 +75,12 @@ function rowToPO(row) {
 }
 
 function must(error) {
-  if (error) throw new Error(error.message)
+  if (!error) return
+  // Keep the database/PostgREST error code on the thrown Error so callers
+  // can tell e.g. "table does not exist" apart from "permission denied".
+  const err = new Error(error.message)
+  err.code = error.code
+  throw err
 }
 
 // ---------------------------------------------------------------------------
@@ -323,6 +328,9 @@ export async function listMovements({ productId = '', limit = 0 } = {}) {
 // database operation (see adjust_stock in supabase/schema.sql) — this keeps
 // concurrent edits from two phones at once from silently overwriting each
 // other. Returns { product, crossedBelowThreshold }.
+// p_member_name/p_member_role are still sent, but once access-control block 3
+// is applied the database ignores them and records the signed-in member's
+// own name/title (looked up from team_members via auth.uid()).
 export async function adjustStock({ productId, type, quantity, reason, note, member }) {
   const qty = Math.abs(Number(quantity))
   if (!qty) throw new Error('Quantity must be greater than zero')
@@ -405,7 +413,8 @@ export async function deletePurchaseOrder(id) {
 
 // Receive some/all items of a PO, atomically (see receive_purchase_order in
 // supabase/schema.sql). `received` is [{productId, qty}] for the quantities
-// being received *in this action* (not cumulative totals).
+// being received *in this action* (not cumulative totals). Name/role are
+// ignored server-side after access-control block 3 (see adjustStock).
 export async function receivePurchaseOrder(id, received, member) {
   const { data, error } = await supabase.rpc('receive_purchase_order', {
     p_po_id: id,
@@ -733,7 +742,8 @@ export async function deleteDraftOrder(id) {
 // sequential invoice number and deducts stock for every line item via the
 // existing adjust_stock logic — atomically, in a single database function
 // (see confirm_direct_order in supabase/schema.sql), so it can never be
-// run twice or leave stock and invoice numbering out of sync.
+// run twice or leave stock and invoice numbering out of sync. Name/role are
+// ignored server-side after access-control block 3 (see adjustStock).
 export async function confirmDirectOrder(id, member) {
   const { data, error } = await supabase.rpc('confirm_direct_order', {
     p_invoice_id: id,
@@ -830,7 +840,7 @@ export async function getTodayOrderSummary() {
 // RLS — every query here is one an existing screen already makes; this just
 // aggregates them. Uses allSettled so one piece failing — most notably
 // team_notices, whose SQL may not be applied yet — never breaks the rest
-// of Home.
+// of Home (Home's Team Board tile reports that via teamBoardReady).
 // ---------------------------------------------------------------------------
 export async function getHomeSummary() {
   const [shopifyR, invoicesR, statsR, todayR, noticeR, poR, supplierR, shipmentR] = await Promise.allSettled([
@@ -852,6 +862,9 @@ export async function getHomeSummary() {
       : { totalProducts: 0, totalStockValue: 0, lowStockCount: 0, lowStockProducts: [], recentActivity: [] }
   const todaySummary = todayR.status === 'fulfilled' ? todayR.value : { date: '', total: 0, byChannel: {} }
   const notices = noticeR.status === 'fulfilled' ? noticeR.value : []
+  // false means listNotices() failed (e.g. the Team Board tables don't exist
+  // yet) — Home shows "not set up" rather than "No pinned announcement".
+  const teamBoardReady = noticeR.status === 'fulfilled'
   const purchaseOrders = poR.status === 'fulfilled' ? poR.value : []
   const suppliers = supplierR.status === 'fulfilled' ? supplierR.value : []
   const shipments = shipmentR.status === 'fulfilled' ? shipmentR.value : []
@@ -894,6 +907,7 @@ export async function getHomeSummary() {
     paymentHoldCount,
     pendingPurchaseOrders,
     pinnedNotice,
+    teamBoardReady,
     todayRevenue,
     totalProducts: stats.totalProducts,
     totalStockValue: stats.totalStockValue,
@@ -1396,6 +1410,32 @@ export async function getShopifySyncPing() {
 // UPDATE grant at all, so there is no path to change a row except
 // through these functions, each of which checks admin status itself.
 // ---------------------------------------------------------------------------
+
+// Shown whenever the Team Board SQL (manual-sql/team_notice_board_stage_a_*)
+// has not been applied to the live database. Screens show this instead of
+// pretending the board is simply empty.
+export const TEAM_BOARD_NOT_SET_UP = 'Team Board is not set up yet, ask an admin'
+
+// True when an error means the Team Board tables/functions don't exist:
+// PostgREST PGRST205 (table not in schema cache), PGRST202 (function not
+// found) or Postgres 42P01/42883 (undefined table/function).
+export function isTeamBoardNotSetUp(err) {
+  const code = err?.code
+  if (code === 'PGRST205' || code === 'PGRST202' || code === '42P01' || code === '42883') return true
+  return /could not find the (table|function)|schema cache|does not exist/i.test(err?.message || '')
+}
+
+// One user-facing string for a failed Team Board action: the plain-English
+// reason first, then the real message from the database so an admin can
+// see exactly what went wrong. `action` reads like "post the notice".
+export function describeTeamBoardError(err, action) {
+  const real = err?.message || 'Unknown error'
+  if (isTeamBoardNotSetUp(err)) return `${TEAM_BOARD_NOT_SET_UP}. (${real})`
+  if (err?.code === '42501' || /row-level security|permission denied/i.test(real)) {
+    return `You don't have permission to ${action}. (${real})`
+  }
+  return `Could not ${action}. (${real})`
+}
 
 function rowToNotice(row) {
   return {

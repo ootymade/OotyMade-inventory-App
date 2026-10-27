@@ -53,7 +53,9 @@ supabase/
   schema.sql           Baseline schema reference (not auto-synced — see
                        manual-sql/ below for what's actually been applied)
   manual-sql/          Hand-run SQL changes against the live project,
-                       numbered/blocked for the Supabase SQL Editor
+                       numbered/blocked for the Supabase SQL Editor — see
+                       "Applying the access-control pack and Team Board"
+                       below for the exact order
   functions/           Edge Functions (see below)
 ```
 
@@ -110,3 +112,79 @@ table.
   orphan today: it's still wired to a live admin-only button on the Shopify
   Orders screen (`runShopifyPaymentDiagnostics()` in `src/db/storage.js`).
   Don't disable it without first removing that button and its call site.
+
+## Applying the access-control pack and Team Board (paste checklist)
+
+Nothing here is applied automatically — every file in `supabase/manual-sql/` is
+pasted by hand into the Supabase **SQL Editor** (one file per tab, then Run).
+Do the steps in this order and stop at the first one that does not show what
+the table says. The pack comes first because Stage A depends on it (Stage A
+block 1 refuses to run, and changes nothing, if the pack is missing).
+
+**Reading verify results:** the three verify/pre-check files end in
+`RAISE EXCEPTION` on purpose, so the SQL Editor always shows their report as a
+red error box. That box is the result, not a failure — look for
+`RESULT: ALL PASS`. Anything starting with `FAIL` needs a look. Everything a
+verify does is rolled back automatically.
+
+### 0. Before you paste
+
+No step below deletes or rewrites rows (they change policies, views, functions
+and add new tables), so these exports are a safety net, not a requirement for
+the SQL to work. Take them anyway — do not assume the Free plan gives you a
+restore point. In **Table Editor**, open each table → **Export → CSV**:
+
+- `team_members` (the roster and each person's admin/staff level) — **do this one for sure**
+- `products`, `movements`, `invoices`, `invoice_items`, `customers`, `suppliers`,
+  `purchase_orders`, `daily_order_counts`, `couriers`, `shipments`
+- `shopify_orders` / `shopify_order_items` are optional (large, re-syncable from Shopify)
+- Do **not** export `shopify_token_cache` (it holds a secret)
+
+Keep `ROLLBACK_access_control_and_team_board.sql` handy in its own tab.
+
+### 1. Paste order
+
+| # | File | You should see |
+|---|---|---|
+| 1 | `schema_access_control_fix_block0_precheck.sql` | Red box *ACCESS-CONTROL PRE-CHECK*: "6 account(s) keep access, 1 account(s) WILL LOSE ACCESS", the one being `team@…` with its last sign-in. Anyone else listed under WILL LOSE ACCESS — stop and check. Read-only. |
+| 2 | `schema_access_control_fix_block1_policies.sql` | `BLOCK 1 APPLIED`. **From here `team@` can no longer read or write anything**, so do this when nobody needs that login. |
+| 3 | `schema_access_control_fix_block2_views.sql` | `BLOCK 2 APPLIED` |
+| 4 | `schema_access_control_fix_block3_rpcs.sql` | `BLOCK 3 APPLIED` |
+| 5 | `schema_access_control_fix_block4_verify.sql` | `RESULT: ALL PASS`. |
+| 6 | `team_notice_board_stage_a_block1_schema.sql` | `STAGE A BLOCK 1 APPLIED` (or `STOP: the access-control pack is not applied` — go back to step 2) |
+| 7 | `team_notice_board_stage_a_block2_functions.sql` | `STAGE A BLOCK 2 APPLIED` |
+| 8 | `team_notice_board_stage_a_block3_realtime.sql` | `STAGE A BLOCK 3 APPLIED` |
+| 9 | `team_notice_board_stage_a_block4_verify.sql` | `RESULT: ALL PASS`. A `SKIP` line for order notes only appears if the database has no orders at all. |
+
+If a step times out, stop there and send the file name. If a verify shows
+`FAIL`, send that line; do not continue.
+
+### 2. After the SQL
+
+- Retire `team@` in **Authentication → Users** (it has no access after step 2 anyway).
+- Check on a phone: signing in as a staff member, a stock move, receiving a PO
+  and confirming a direct order all still work; the stock history now shows the
+  signed-in member's real name and title.
+- Open **Team Board** as an admin and post a test notice, then add a note on an
+  order. Until step 6-8 are applied the Team Board shows "Team Board is not set
+  up yet, ask an admin" and posting shows the real database error.
+
+### 3. Undo
+
+`ROLLBACK_access_control_and_team_board.sql` undoes Stage A **and** the pack in
+one go. It **deletes every notice, seen record and order note**, and reopens the
+access gaps. It ends with its own check (`RESULT: ALL PASS` in the red box).
+
+### What changed in the stock functions (block 3)
+
+`adjust_stock`, `confirm_direct_order` and `receive_purchase_order` now require a
+`team_members` row for the caller and take the member name (`team_members.name`)
+and title (`team_members.title`) from that row via `auth.uid()`. The
+`p_member_name` / `p_member_role` parameters are kept so currently installed
+app versions keep working, but their values are ignored. Frontend callers
+(unchanged — they keep sending the values, harmlessly):
+`src/db/storage.js` (`adjustStock`, `receivePurchaseOrder`, `confirmDirectOrder`),
+`src/screens/stock/StockMove.jsx`, `src/screens/po/PODetail.jsx`,
+`src/screens/orders/DirectOrderDetail.jsx`. Not covered: `createProduct`,
+`createDirectOrder` and `upsertDailyOrderCount` still write client-supplied
+names (`member_name`, `created_by`, `entered_by`) directly into their tables.

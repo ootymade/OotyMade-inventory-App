@@ -1,4 +1,4 @@
--- BLOCK 1 of 7 — creates the three Stage A tables, their security
+-- STAGE A, BLOCK 1 of 4 — creates the three Stage A tables, their security
 -- policies, and grants. Paste this whole file into its own SQL Editor
 -- tab and click Run.
 --
@@ -13,7 +13,23 @@
 --                      direct-order invoice (exactly one, enforced by
 --                      a constraint). Same hide behavior as notices,
 --                      via block 4's functions.
+--
+-- PREFLIGHT: the first statement below refuses to run (and changes
+-- nothing) unless the access-control pack (blocks 1-3) is already
+-- applied: is_team_member() must exist and shopify_orders_view must be
+-- the membership-gated version (plain JOIN to team_members). Run the
+-- access-control pack first.
 begin;
+
+do $$
+begin
+  if to_regprocedure('public.is_team_member(uuid)') is null then
+    raise exception 'STOP: the access-control pack is not applied (is_team_member() is missing). Run schema_access_control_fix_block1..4 first, then this file.';
+  end if;
+  if pg_get_viewdef('public.shopify_orders_view'::regclass) ilike '%left join%' then
+    raise exception 'STOP: shopify_orders_view is still the old LEFT JOIN version (access-control block 2 not applied). Run the access-control pack first, then this file.';
+  end if;
+end $$;
 
 create table team_notices (
   id uuid primary key default gen_random_uuid(),
@@ -105,4 +121,4 @@ grant select, insert on order_notes to authenticated;
 
 commit;
 
-select 'BLOCK 1 APPLIED' as status;
+select 'STAGE A BLOCK 1 APPLIED' as status;

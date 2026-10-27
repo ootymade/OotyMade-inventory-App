@@ -1,9 +1,17 @@
 import { useCallback, useEffect, useState } from 'react'
-import { listOrderNotes, addOrderNote, hideOrderNote, unhideOrderNote } from '../db/storage.js'
+import {
+  listOrderNotes,
+  addOrderNote,
+  hideOrderNote,
+  unhideOrderNote,
+  describeTeamBoardError,
+  isTeamBoardNotSetUp,
+  TEAM_BOARD_NOT_SET_UP,
+} from '../db/storage.js'
 import { useRealtimeRefresh } from '../db/useRealtimeRefresh.js'
 import { useTeamMember } from '../context/TeamMemberContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
-import { Card, Textarea, Input, Button, Badge, Spinner } from './ui.jsx'
+import { Card, Textarea, Input, Button, Badge, Spinner, InlineNotice } from './ui.jsx'
 
 const REALTIME_TABLES = ['order_notes']
 
@@ -19,21 +27,27 @@ export default function OrderNotes({ shopifyOrderId, invoiceId }) {
   const { member } = useTeamMember()
   const { push } = useToast()
   const [notes, setNotes] = useState(null)
-  const [available, setAvailable] = useState(true)
+  // 'loading' | 'ready' | 'not_setup' (tables missing) | 'error' (anything else)
+  const [status, setStatus] = useState('loading')
+  const [loadError, setLoadError] = useState('')
   const [body, setBody] = useState('')
   const [saving, setSaving] = useState(false)
   const [hidingId, setHidingId] = useState(null)
   const [hideReason, setHideReason] = useState('')
 
-  // If the Stage A tables haven't been created yet, hide this card
-  // entirely rather than show a stuck spinner or a technical error.
+  // A failed load is shown, never hidden or turned into "No notes yet": the
+  // card says the Team Board is not set up (tables missing) or shows the real
+  // error. A reload that fails keeps the notes already on screen.
   const load = useCallback(async () => {
     try {
       setNotes(await listOrderNotes({ shopifyOrderId, invoiceId }))
-      setAvailable(true)
-    } catch {
-      setNotes([])
-      setAvailable(false)
+      setStatus('ready')
+      setLoadError('')
+    } catch (err) {
+      setStatus(isTeamBoardNotSetUp(err) ? 'not_setup' : 'error')
+      // not_setup shows the raw database message under the fixed headline
+      setLoadError(isTeamBoardNotSetUp(err) ? err.message : describeTeamBoardError(err, 'load the notes'))
+      if (isTeamBoardNotSetUp(err)) setNotes([])
     }
   }, [shopifyOrderId, invoiceId])
 
@@ -44,14 +58,23 @@ export default function OrderNotes({ shopifyOrderId, invoiceId }) {
   useRealtimeRefresh(REALTIME_TABLES, load)
 
   const add = async () => {
-    if (!body.trim()) return
+    if (!body.trim()) {
+      push('Write a note first', { tone: 'error' })
+      return
+    }
+    if (!member?.id) {
+      push('Your sign-in is not linked to a team member, so you cannot add notes.', { tone: 'error' })
+      return
+    }
     setSaving(true)
     try {
       await addOrderNote({ shopifyOrderId, invoiceId, body, member })
       setBody('')
+      push('Note added', { tone: 'success' })
       load()
     } catch (err) {
-      push(err.message, { tone: 'error' })
+      // The text stays in the box so nothing typed is lost.
+      push(describeTeamBoardError(err, 'add the note'), { tone: 'error' })
     } finally {
       setSaving(false)
     }
@@ -70,29 +93,47 @@ export default function OrderNotes({ shopifyOrderId, invoiceId }) {
     try {
       await hideOrderNote(hidingId, hideReason)
       setHidingId(null)
+      push('Note hidden', { tone: 'success' })
       load()
     } catch (err) {
-      push(err.message, { tone: 'error' })
+      push(describeTeamBoardError(err, 'hide the note'), { tone: 'error' })
     }
   }
 
   const unhide = async (note) => {
     try {
       await unhideOrderNote(note.id)
+      push('Note unhidden', { tone: 'success' })
       load()
     } catch (err) {
-      push(err.message, { tone: 'error' })
+      push(describeTeamBoardError(err, 'unhide the note'), { tone: 'error' })
     }
   }
-
-  if (!available) return null
 
   return (
     <Card className="space-y-3">
       <p className="text-sm font-semibold text-slate-700">Notes</p>
-      {notes === null ? (
+      {status === 'not_setup' && (
+        <InlineNotice tone="warn" title={TEAM_BOARD_NOT_SET_UP}>
+          <p className="text-xs opacity-80">{loadError}</p>
+        </InlineNotice>
+      )}
+      {status === 'error' && (
+        <InlineNotice
+          tone="danger"
+          title="Could not load the notes"
+          action={
+            <Button size="sm" variant="outline" onClick={load}>
+              Try again
+            </Button>
+          }
+        >
+          {loadError}
+        </InlineNotice>
+      )}
+      {status === 'loading' ? (
         <Spinner className="h-4 w-4 text-brand-600" />
-      ) : notes.length === 0 ? (
+      ) : status === 'not_setup' || (status === 'error' && notes === null) ? null : notes.length === 0 ? (
         <p className="text-xs text-slate-400">No notes yet</p>
       ) : (
         <div className="space-y-2">
@@ -134,13 +175,17 @@ export default function OrderNotes({ shopifyOrderId, invoiceId }) {
           ))}
         </div>
       )}
-      <p className="text-xs text-slate-400">Don't paste customer phone numbers or addresses here.</p>
-      <div className="flex gap-2">
-        <Textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add a note..." className="flex-1" />
-        <Button size="sm" onClick={add} disabled={saving}>
-          {saving ? <Spinner className="h-4 w-4" /> : 'Add'}
-        </Button>
-      </div>
+      {(status !== 'not_setup' || member?.isAdmin) && (
+        <>
+          <p className="text-xs text-slate-400">Don't paste customer phone numbers or addresses here.</p>
+          <div className="flex gap-2">
+            <Textarea rows={2} value={body} onChange={(e) => setBody(e.target.value)} placeholder="Add a note..." className="flex-1" />
+            <Button size="sm" onClick={add} disabled={saving}>
+              {saving ? <Spinner className="h-4 w-4" /> : 'Add'}
+            </Button>
+          </div>
+        </>
+      )}
     </Card>
   )
 }

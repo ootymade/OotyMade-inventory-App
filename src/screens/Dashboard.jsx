@@ -50,11 +50,10 @@ function Tile({ to, icon: Icon, label, value }) {
 }
 
 // Team Board's own tile: an unseen-count badge instead of a plain number,
-// plus a one-line pinned-announcement preview. pinnedNotice is null both
-// when nothing is pinned and when the Team Board tables don't exist yet
-// (getHomeSummary already swallows that failure) — either way "No pinned
-// announcement" is the right, friendly thing to show, never an error.
-function TeamTile({ unseen, pinnedNotice }) {
+// plus a one-line pinned-announcement preview. When the Team Board tables
+// don't exist yet (teamBoardReady false) the tile says so instead of
+// pretending there is just no pinned announcement.
+function TeamTile({ unseen, pinnedNotice, ready }) {
   return (
     <Link to="/team-board" className="flex flex-col items-start gap-2 rounded-[var(--radius-lg)] bg-white p-4 shadow-[0_2px_8px_rgba(28,25,23,0.07)]">
       <div className="relative flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700">
@@ -66,7 +65,9 @@ function TeamTile({ unseen, pinnedNotice }) {
         )}
       </div>
       <p className="text-xs font-semibold text-slate-500">Team Board</p>
-      <p className="line-clamp-1 text-xs text-slate-400">{pinnedNotice ? pinnedNotice.body : 'No pinned announcement'}</p>
+      <p className={`line-clamp-1 text-xs ${ready ? 'text-slate-400' : 'text-warn-600'}`}>
+        {!ready ? 'Not set up yet' : pinnedNotice ? pinnedNotice.body : 'No pinned announcement'}
+      </p>
     </Link>
   )
 }
@@ -160,7 +161,7 @@ export default function Dashboard() {
           {tiles.map((t) => (
             <Tile key={t.to} {...t} />
           ))}
-          <TeamTile unseen={unseenNotices} pinnedNotice={summary.pinnedNotice} />
+          <TeamTile unseen={unseenNotices} pinnedNotice={summary.pinnedNotice} ready={summary.teamBoardReady} />
         </div>
       </div>
 
