@@ -39,6 +39,16 @@ const I = {
   scan: { to: '/scan', label: 'Scan', icon: ScanLine },
 }
 
+// Side menu headings, and which home_summary count each item carries.
+const GROUPS = [
+  ['', ['home', 'approvals', 'tasks', 'followups', 'reports']],
+  ['Orders', ['orders', 'customers', 'invoices']],
+  ['Packing', ['queue', 'packing', 'dispatch', 'returns', 'tracking']],
+  ['Stock', ['stock', 'count', 'scan', 'purchasing']],
+  ['Team', ['team', 'users', 'settings', 'more']],
+]
+const COUNTS = { queue: 'toPack', packing: 'toPack', dispatch: 'packed', returns: 'returnsToInspect', approvals: 'approvals', followups: 'followupsDue', tasks: 'followupsDue' }
+
 // First four go to the phone's bottom bar; the rest are under Menu there.
 const OWNER = ['home', 'orders', 'approvals', 'reports', 'customers', 'followups', 'packing', 'dispatch', 'returns', 'stock', 'purchasing', 'invoices', 'team', 'users', 'settings']
 const MENUS = {
@@ -52,9 +62,9 @@ const MENUS = {
 const LEGACY = ['home', 'orders', 'tracking', 'stock', 'scan', 'purchasing', 'team', 'more']
 
 function menuFor(member) {
-  if (member.opsLevel >= 3) return MENUS[member.accessRole].map((k) => I[k])
+  if (member.opsLevel >= 3) return MENUS[member.accessRole]
   const keys = member.opsLevel >= 1 && ['owner', 'admin'].includes(member.accessRole) ? [...LEGACY.slice(0, -1), 'users', 'more'] : LEGACY
-  return keys.map((k) => I[k])
+  return keys
 }
 
 function useDismiss(open, close) {
@@ -217,10 +227,13 @@ export default function Shell({ children }) {
   const [menuOpen, setMenuOpen] = useState(false)
   const closeMenu = useCallback(() => setMenuOpen(false), [])
   useEffect(() => { setMenuOpen(false); window.scrollTo(0, 0) }, [pathname])
-  const items = menuFor(member)
+  const keys = menuFor(member)
+  const items = keys.map((k) => ({ ...I[k], key: k }))
+  const { data: counts } = useQuery({ queryKey: ['home'], queryFn: () => rpc('home_summary'), enabled: member.opsLevel >= 3, refetchInterval: 300000 })
+  const countFor = (k) => counts?.[COUNTS[k]] || 0
   const bottom = items.length > 5 ? items.slice(0, 4) : items
   const rest = items.slice(bottom.length)
-  const side = ({ isActive }) => `tap flex items-center gap-3 border-l-4 px-4 text-sm font-medium ${isActive ? 'border-gold bg-white/10 text-white' : 'border-transparent text-white/85 hover:bg-white/5'}`
+  const side = ({ isActive }) => `mx-3 flex min-h-11 items-center gap-3 rounded-lg px-3 text-sm font-medium ${isActive ? 'bg-white text-brand-600' : 'text-white/90 hover:bg-white/10'}`
   const tab = (active) => `tap flex min-w-0 flex-1 flex-col items-center justify-center gap-0.5 border-t-2 px-0.5 text-xs font-medium ${active ? 'border-gold text-brand-600' : 'border-transparent text-slate-500'}`
 
   return (
@@ -228,8 +241,13 @@ export default function Shell({ children }) {
       <aside className="no-print fixed inset-y-0 left-0 z-30 hidden w-56 flex-col bg-brand-600 md:flex">
         <p className="px-5 py-5 font-display text-xl font-semibold text-white">OotyMade</p>
         <nav aria-label="Main menu" className="flex-1 overflow-y-auto pb-4">
-          {items.map(({ to, label, icon: Icon }) => (
-            <NavLink key={label} to={to} end={to === '/'} className={side}><Icon className="h-5 w-5 shrink-0" />{label}</NavLink>
+          {GROUPS.map(([title, group]) => [title, items.filter((i) => group.includes(i.key)).sort((x, y) => group.indexOf(x.key) - group.indexOf(y.key))]).filter(([, list]) => list.length).map(([title, list]) => (
+            <div key={title} className="pt-3 first:pt-0">
+              {title && <p className="px-6 pb-1 text-xs font-medium text-white/70">{title}</p>}
+              {list.map(({ key, to, label, icon: Icon }) => (
+                <NavLink key={key} to={to} end={to === '/'} className={side}><Icon className="h-5 w-5 shrink-0" /><span className="flex-1">{label}</span>{countFor(key) > 0 && <span className="min-w-6 rounded-full bg-gold px-1.5 text-center text-xs font-semibold leading-5 text-brand-900">{countFor(key)}<span className="sr-only"> waiting</span></span>}</NavLink>
+              ))}
+            </div>
           ))}
         </nav>
       </aside>
@@ -243,11 +261,11 @@ export default function Shell({ children }) {
         <PendingBar />
       </header>
 
-      <main className="mx-auto max-w-5xl pb-[calc(var(--nav-footprint)+1rem)] md:pb-8">{children}</main>
+      <main className={`mx-auto ${pathname === '/' ? 'max-w-7xl' : 'max-w-5xl'} pb-[calc(var(--nav-footprint)+1rem)] md:pb-8`}>{children}</main>
 
       <nav aria-label="Main menu" className="no-print fixed inset-x-0 bottom-0 z-30 flex border-t border-slate-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
-        {bottom.map(({ to, label, icon: Icon }) => (
-          <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `${tab(isActive)} h-16`}><Icon className="h-5 w-5" /><span className="max-w-full truncate">{label}</span></NavLink>
+        {bottom.map(({ key, to, label, icon: Icon }) => (
+          <NavLink key={label} to={to} end={to === '/'} className={({ isActive }) => `${tab(isActive)} h-16`}><span className="relative"><Icon className="h-5 w-5" />{countFor(key) > 0 && <span className="absolute -top-1.5 left-3 min-w-4 rounded-full bg-gold px-1 text-center text-[11px] font-semibold leading-4 text-brand-900">{countFor(key)}<span className="sr-only"> waiting</span></span>}</span><span className="max-w-full truncate">{label}</span></NavLink>
         ))}
         {rest.length > 0 && (
           <button type="button" onClick={() => setMenuOpen(true)} className={`${tab(rest.some((r) => pathname.startsWith(r.to)))} h-16`}><Menu className="h-5 w-5" />Menu</button>
