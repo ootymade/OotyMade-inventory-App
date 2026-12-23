@@ -32,11 +32,15 @@ offline/local-only mode anymore.
 
 ## Sign-in and roles
 
-Each team member has a real Supabase Auth account tied to a row in
-`team_members`, which carries their display name and an `admin`/`staff`
-access level — `admin` unlocks revenue/cost figures and a handful of
-settings screens; everyone else shares the same inventory/orders access.
-There's no shared/anonymous login.
+Each person signs in with their own login name or email. There is no shared
+login. The role on their `team_members` row (Owner, Admin, Manager, Operations,
+Sales and office) decides which menus and screens they get. The database enforces
+the same rules; `src/lib/permissions.js` only mirrors them for the menus. Before
+the operations SQL is applied, the app falls back to the older admin/staff split.
+
+Owners and admins manage people in the Users screen and can create a one-time
+reset link there. To set up a live project, follow
+[docs/OPS_APP_RUNBOOK.md](docs/OPS_APP_RUNBOOK.md).
 
 ## Project layout
 
@@ -44,11 +48,13 @@ There's no shared/anonymous login.
 src/
   db/
     supabaseClient.js  Supabase client setup
-    storage.js         All data access — the only file screens talk to
+    storage.js         Products, stock, orders, purchasing
+    ops.js             Packing, returns, approvals, reports and the rest
   context/             Auth + team-member (current user) + toast providers
-  components/          Shared UI primitives (ui.jsx) + icons + bottom nav
+  components/          Shared UI primitives (ui.jsx) + icons + menus (Shell.jsx)
   screens/             One folder per feature area (products, stock,
-                       orders, shopify, tracking, po, suppliers, settings)
+                       orders, shopify, tracking, po, suppliers, settings);
+                       ops/ holds the operations screens
 supabase/
   schema.sql           Baseline schema reference (not auto-synced — see
                        manual-sql/ below for what's actually been applied)
@@ -95,8 +101,9 @@ Live values below were read from the project on 2026-10-08 via
 | `shopify-webhook` | `supabase/functions/shopify-webhook/` | `false` — Shopify calls it with no Supabase session; HMAC signature is the only gate | `false` | ✅ |
 | `shopify-payment-diagnostics` | `supabase/functions/shopify-payment-diagnostics/` | `true` — still actively called by the Shopify Orders screen's admin-only "Run payment diagnostics" button | `true` | ✅ |
 | `cleanup-test-data` | `supabase/functions/cleanup-test-data/` | `true` — moot; the handler itself refuses every request (`410`) regardless of auth | `true` | ✅ |
+| `create-reset-link` | `supabase/functions/create-reset-link/` | `true` — owner or admin only | not deployed yet | — |
 
-All four currently match. If you ever see a mismatch here, something was
+The four deployed functions match. If you ever see a mismatch here, something was
 redeployed without checking this table first — fix the deploy, then fix this
 table.
 
