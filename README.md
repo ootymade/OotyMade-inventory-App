@@ -101,9 +101,9 @@ Live values below were read from the project on 2026-10-08 via
 | `shopify-webhook` | `supabase/functions/shopify-webhook/` | `false` — Shopify calls it with no Supabase session; HMAC signature is the only gate | `false` | ✅ |
 | `shopify-payment-diagnostics` | `supabase/functions/shopify-payment-diagnostics/` | `true` — still actively called by the Shopify Orders screen's admin-only "Run payment diagnostics" button | `true` | ✅ |
 | `cleanup-test-data` | `supabase/functions/cleanup-test-data/` | `true` — moot; the handler itself refuses every request (`410`) regardless of auth | `true` | ✅ |
-| `create-reset-link` | `supabase/functions/create-reset-link/` | `true` — owner or admin only | not deployed yet | — |
+| `create-reset-link` | `supabase/functions/create-reset-link/` | `true` — owner or admin only | `true` (2026-12-23) | ✅ |
 
-The four deployed functions match. If you ever see a mismatch here, something was
+All five match. If you ever see a mismatch here, something was
 redeployed without checking this table first — fix the deploy, then fix this
 table.
 
