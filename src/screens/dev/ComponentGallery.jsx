@@ -61,7 +61,7 @@ export default function ComponentGallery() {
                     className="h-10 rounded-[var(--radius-sm)] border border-slate-200"
                     style={{ background: `var(--color-slate-${s})` }}
                   />
-                  <p className="mt-1 text-[11px] text-slate-400">slate-{s}</p>
+                  <p className="mt-1 text-xs text-slate-400">slate-{s}</p>
                 </div>
               ))}
             </div>
@@ -72,7 +72,7 @@ export default function ComponentGallery() {
                     className="h-10 rounded-[var(--radius-sm)]"
                     style={{ background: `var(--color-brand-${s})` }}
                   />
-                  <p className="mt-1 text-[11px] text-slate-400">brand-{s}</p>
+                  <p className="mt-1 text-xs text-slate-400">brand-{s}</p>
                 </div>
               ))}
             </div>

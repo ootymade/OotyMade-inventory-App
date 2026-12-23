@@ -17,12 +17,9 @@ import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { PageHeader, Card, Button, Input, Textarea, Spinner, EmptyState, Badge, InlineNotice } from '../../components/ui.jsx'
 import { PinIcon } from '../../components/icons.jsx'
+import { fmtDateTime } from '../../lib/format.js'
 
 const REALTIME_TABLES = ['team_notices', 'team_notice_seen']
-
-function formatDate(iso) {
-  return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-}
 
 function SeenBy({ noticeId, open }) {
   const [seenBy, setSeenBy] = useState(null)
@@ -252,7 +249,7 @@ export default function TeamNoticeBoard() {
               )}
 
               <p className="text-xs text-slate-400">
-                {formatDate(n.createdAt)}
+                {fmtDateTime(n.createdAt)}
                 {n.editedAt && ' · edited'}
               </p>
 

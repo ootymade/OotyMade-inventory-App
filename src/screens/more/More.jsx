@@ -1,71 +1,37 @@
 import { Link } from 'react-router-dom'
-import { AdminOnly, Card } from '../../components/ui.jsx'
-import {
-  ReceiptIcon,
-  SyncIcon,
-  BellIcon,
-  EditIcon,
-  TruckIcon,
-  BoxIcon,
-  ChevronRightIcon,
-} from '../../components/icons.jsx'
+import { ChevronRight } from 'lucide-react'
+import { useTeamMember } from '../../context/TeamMemberContext.jsx'
+import { Card, InlineNotice, PageHeader } from '../../components/ui.jsx'
 
-// Stage 2b, revised: replaces the old row of tiny footer links with a
-// proper screen of large, grouped rows. Every destination here already
-// existed — this only changes how they're found. Role-aware rows (SKU
-// mapping, courier settings, export/import, the temporary component
-// gallery) are hidden outright for non-admins rather than shown then
-// blocked. No standalone "Inventory" group here — every inventory
-// destination already has its own bottom-nav tab (see InventoryHub),
-// so a second copy of the same links would just be noise.
-function Row({ to, icon: Icon, title, subtitle, tag }) {
-  return (
-    <Link to={to} className="flex items-center gap-3 px-4 py-4">
-      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
-        <Icon className="h-5 w-5" />
-      </div>
-      <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-slate-800">{title}</p>
-        {subtitle && <p className="truncate text-xs text-slate-400">{subtitle}</p>}
-      </div>
-      {tag && <span className="shrink-0 text-xs font-semibold text-warn-600">{tag}</span>}
-      <ChevronRightIcon className="h-5 w-5 shrink-0 text-slate-300" />
-    </Link>
-  )
-}
-
-function Group({ title, children }) {
-  return (
-    <div>
-      <p className="mb-2 px-1 text-sm font-semibold text-slate-500">{title}</p>
-      <Card className="!p-0 divide-y divide-slate-100">{children}</Card>
-    </div>
-  )
-}
+// [address, title, what it is, permission, needs the operations SQL up to block]
+const GROUPS = [
+  ['Daily work', [
+    ['/daily-orders', 'Daily orders', 'Marketplace order counts', 'counts.edit'], ['/tracking', 'Tracking board', 'Every parcel by stage', 'orders.pack'], ['/direct-orders', 'Direct orders', 'All direct and WhatsApp orders', 'invoices.draft'],
+    ['/labels', 'Address labels', 'Print a batch on A4', 'orders.pack', 3], ['/batches', 'Batches and expiry', '', 'stock.view', 3], ['/consignments', 'Consignments', 'Blinkit and Amazon FBA', 'purchasing.view', 3], ['/reorder', 'Reorder suggestions', '', 'purchasing.view', 3], ['/suppliers', 'Suppliers', '', 'purchasing.view'], ['/message-templates', 'WhatsApp templates', '', 'orders.manage', 3],
+  ]],
+  ['Control', [
+    ['/audit-log', 'Audit log', 'Who did what, and when', 'audit.view', 1], ['/sync-health', 'Sync health', 'Shopify sync, payments not captured', 'settings.edit', 3], ['/rules', 'Rules and automation', 'Limits, approvals, daily check', 'settings.edit', 3], ['/companies', 'Companies', 'GSTIN and invoice numbers', 'settings.edit', 3], ['/documents', 'Licences and certificates', 'With expiry dates', 'settings.edit', 3],
+    ['/courier-settings', 'Couriers', 'Names and tracking links', 'approvals.admin'], ['/shopify-sku-mapping', 'Shopify SKU links', 'Connect Shopify items to stock', 'approvals.admin'], ['/data-sync', 'Export and import data', 'Backup, or add many products', 'approvals.admin'],
+  ]],
+  ['You', [['/team-board', 'Team board', 'Notices', 'orders.view'], ['/change-password', 'Change password', '', 'orders.view']]],
+]
 
 export default function More() {
+  const { member, can } = useTeamMember()
   return (
-    <div className="space-y-5 px-4 pb-8 pt-4">
-      <h1 className="px-1 text-xl font-bold text-slate-900">More</h1>
-
-      <Group title="Sales">
-        <Row to="/daily-orders" icon={ReceiptIcon} title="Daily orders" subtitle="Order counts by channel" />
-        <Row to="/direct-orders" icon={ReceiptIcon} title="Invoices" subtitle="All direct orders / GST invoices" />
-      </Group>
-
-      <Group title="Team">
-        <Row to="/team-board" icon={BellIcon} title="Team board" subtitle="Announcements" />
-        <Row to="/change-password" icon={EditIcon} title="Change password" />
-      </Group>
-
-      <AdminOnly>
-        <Group title="Admin">
-          <Row to="/courier-settings" icon={TruckIcon} title="Courier settings" />
-          <Row to="/shopify-sku-mapping" icon={EditIcon} title="Shopify SKU mapping" />
-          <Row to="/data-sync" icon={SyncIcon} title="Export / import data" subtitle="Backup or bulk-add products" />
-          <Row to="/component-gallery" icon={BoxIcon} title="Component gallery" tag="Temp" />
-        </Group>
-      </AdminOnly>
+    <div>
+      <PageHeader title={['owner', 'admin'].includes(member.accessRole) && member.opsLevel >= 3 ? 'Settings' : 'More'} />
+      <div className="space-y-6 px-4 py-2">
+        {member.isAdmin && member.opsLevel < 3 && <InlineNotice title="Some new features are waiting for a database update">Packing checks, returns, follow-ups, approvals and reports appear by themselves once the operations app SQL has been applied in Supabase.</InlineNotice>}
+        {GROUPS.map(([title, rows]) => {
+          const shown = rows.filter(([, , , perm, level = 0]) => member.opsLevel >= level && can(perm))
+          return shown.length > 0 && (
+            <section key={title}><h2 className="mb-2 text-base font-semibold text-slate-800">{title}</h2>
+              <Card className="grid !p-0 md:grid-cols-2">{shown.map(([to, name, sub]) => <Link key={to} to={to} className="tap flex items-center gap-3 border-b border-slate-100 px-4 py-3 hover:bg-brand-50"><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-800">{name}</span>{sub && <span className="block text-xs text-slate-500">{sub}</span>}</span><ChevronRight className="h-5 w-5 text-slate-300" /></Link>)}</Card>
+            </section>
+          )
+        })}
+      </div>
     </div>
   )
 }

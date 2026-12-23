@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { createPurchaseOrder, listSuppliers, listProducts, listProductsBySupplier } from '../../db/storage.js'
+import { createPurchaseOrder, listSuppliers, listProducts } from '../../db/storage.js'
+import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { PageHeader, Field, Select, Input, Textarea, Button, Card, Spinner } from '../../components/ui.jsx'
 import { PlusIcon, TrashIcon } from '../../components/icons.jsx'
@@ -8,12 +9,14 @@ import { PlusIcon, TrashIcon } from '../../components/icons.jsx'
 export default function POForm() {
   const navigate = useNavigate()
   const { push } = useToast()
+  const { can } = useTeamMember()
+  const showCost = can('cost.view')
   const [searchParams] = useSearchParams()
 
   const [suppliers, setSuppliers] = useState([])
-  const [supplierId, setSupplierId] = useState(searchParams.get('supplierId') || '')
+  const [supplierId, setSupplierId] = useState(searchParams.get('supplierId') || searchParams.get('supplier') || '')
   const [availableProducts, setAvailableProducts] = useState([])
-  const [lines, setLines] = useState([{ productId: '', qtyOrdered: '', unitCost: '' }])
+  const [lines, setLines] = useState([{ productId: searchParams.get('product') || '', qtyOrdered: searchParams.get('qty') || '', unitCost: '' }])
   const [note, setNote] = useState('')
   const [saving, setSaving] = useState(false)
 
@@ -22,14 +25,12 @@ export default function POForm() {
   }, [])
 
   useEffect(() => {
-    if (!supplierId) {
-      listProducts().then(setAvailableProducts)
-      return
-    }
-    listProductsBySupplier(supplierId).then((items) => {
-      setAvailableProducts(items)
+    listProducts().then((all) => {
+      setAvailableProducts(all)
+      // a line opened from a reorder suggestion starts with the known cost
+      setLines((ls) => ls.map((l) => (l.productId && !l.unitCost ? { ...l, unitCost: all.find((p) => p.id === l.productId)?.unitCost || '' } : l)))
     })
-  }, [supplierId])
+  }, [])
 
   const updateLine = (idx, patch) => {
     setLines((ls) => ls.map((l, i) => (i === idx ? { ...l, ...patch } : l)))
@@ -42,6 +43,12 @@ export default function POForm() {
     const product = availableProducts.find((p) => p.id === productId)
     updateLine(idx, { productId, unitCost: product?.unitCost || '' })
   }
+
+  const mine = (p) => supplierId && p.supplierId === supplierId
+  const groups = [
+    ['From this supplier', availableProducts.filter(mine)],
+    [supplierId ? 'Other products' : 'Products', availableProducts.filter((p) => !mine(p))],
+  ]
 
   const total = lines.reduce((s, l) => s + (Number(l.qtyOrdered) || 0) * (Number(l.unitCost) || 0), 0)
 
@@ -76,10 +83,7 @@ export default function POForm() {
         <Field label="Supplier">
           <Select
             value={supplierId}
-            onChange={(e) => {
-              setSupplierId(e.target.value)
-              setLines([{ productId: '', qtyOrdered: '', unitCost: '' }])
-            }}
+            onChange={(e) => setSupplierId(e.target.value)}
           >
             <option value="">Select supplier</option>
             {suppliers.map((s) => (
@@ -96,12 +100,16 @@ export default function POForm() {
             {lines.map((line, idx) => (
               <Card key={idx} className="space-y-2">
                 <div className="flex items-center gap-2">
-                  <Select value={line.productId} onChange={(e) => onProductPick(idx, e.target.value)} className="flex-1">
+                  <Select aria-label="Product" value={line.productId} onChange={(e) => onProductPick(idx, e.target.value)} className="flex-1">
                     <option value="">Select product</option>
-                    {availableProducts.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.sku})
-                      </option>
+                    {groups.map(([label, items]) => items.length > 0 && (
+                      <optgroup key={label} label={label}>
+                        {items.map((p) => (
+                          <option key={p.id} value={p.id}>
+                            {p.name} ({p.sku})
+                          </option>
+                        ))}
+                      </optgroup>
                     ))}
                   </Select>
                   {lines.length > 1 && (
@@ -114,18 +122,20 @@ export default function POForm() {
                   <Input
                     type="number"
                     min="1"
+                    aria-label="Quantity"
                     placeholder="Quantity"
                     value={line.qtyOrdered}
                     onChange={(e) => updateLine(idx, { qtyOrdered: e.target.value })}
                   />
-                  <Input
+                  {showCost && <Input
                     type="number"
                     min="0"
                     step="0.01"
+                    aria-label="Unit cost"
                     placeholder="Unit cost (₹)"
                     value={line.unitCost}
                     onChange={(e) => updateLine(idx, { unitCost: e.target.value })}
-                  />
+                  />}
                 </div>
               </Card>
             ))}

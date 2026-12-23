@@ -11,7 +11,9 @@ import {
 import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { useRealtimeRefresh } from '../../db/useRealtimeRefresh.js'
-import { PageHeader, Card, Badge, StatusBadge, Button, Input, Spinner, EmptyState } from '../../components/ui.jsx'
+import { rpc } from '../../db/ops.js'
+import { fmtDate, inr } from '../../lib/format.js'
+import { PageHeader, Card, Badge, Field, StatusBadge, Button, Input, Spinner, EmptyState } from '../../components/ui.jsx'
 import { TrashIcon, PackageCheckIcon } from '../../components/icons.jsx'
 
 const REALTIME_TABLES = ['purchase_orders', 'products']
@@ -19,7 +21,13 @@ const REALTIME_TABLES = ['purchase_orders', 'products']
 export default function PODetail() {
   const { id } = useParams()
   const navigate = useNavigate()
-  const { member } = useTeamMember()
+  const { member, can } = useTeamMember()
+  const ops = member.opsLevel >= 3
+  const showCost = can('cost.view')
+  const canEdit = can('purchasing.edit')
+  const [batch, setBatch] = useState({})
+  const [receiveNote, setReceiveNote] = useState('')
+  const setB = (pid, patch) => setBatch((b) => ({ ...b, [pid]: { ...b[pid], ...patch } }))
   const { push } = useToast()
 
   const [po, setPo] = useState(null)
@@ -77,8 +85,8 @@ export default function PODetail() {
   }
 
   const totalCost = po.items.reduce((s, i) => s + i.qtyOrdered * i.unitCost, 0)
-  const canMarkOrdered = po.status === 'draft'
-  const canReceive = po.status === 'ordered' || po.status === 'partially_received'
+  const canMarkOrdered = canEdit && po.status === 'draft'
+  const canReceive = can('stock.change') && (po.status === 'ordered' || po.status === 'partially_received')
 
   const markOrdered = async () => {
     setBusy(true)
@@ -86,6 +94,8 @@ export default function PODetail() {
       await updatePurchaseOrderStatus(id, 'ordered')
       push('Marked as ordered', { tone: 'success' })
       await load()
+    } catch (err) {
+      push(err.message, { tone: 'error' })
     } finally {
       setBusy(false)
     }
@@ -101,7 +111,9 @@ export default function PODetail() {
     }
     setBusy(true)
     try {
-      const updated = await receivePurchaseOrder(id, received, member)
+      const updated = ops
+        ? await rpc('receive_po_with_batches', { p_po_id: id, p_lines: received.map((r) => ({ ...r, ...batch[r.productId] })), p_note: receiveNote })
+        : await receivePurchaseOrder(id, received, member)
       push(
         updated.status === 'received' ? 'Purchase order fully received' : 'Items received, stock updated',
         { tone: 'success' },
@@ -117,9 +129,13 @@ export default function PODetail() {
 
   const onDelete = async () => {
     if (!confirm('Delete this purchase order? This cannot be undone.')) return
-    await deletePurchaseOrder(id)
-    push('Purchase order deleted')
-    navigate('/purchase-orders')
+    try {
+      await deletePurchaseOrder(id)
+      push('Purchase order deleted')
+      navigate('/purchase-orders')
+    } catch (err) {
+      push(err.message, { tone: 'error' })
+    }
   }
 
   return (
@@ -128,7 +144,7 @@ export default function PODetail() {
         title={supplier?.name || 'Purchase order'}
         back
         right={
-          po.status === 'draft' && (
+          canMarkOrdered && (
             <Button variant="ghost" size="icon" onClick={onDelete} aria-label="Delete">
               <TrashIcon className="h-5 w-5 text-danger-600" />
             </Button>
@@ -140,7 +156,7 @@ export default function PODetail() {
         <div className="flex items-center justify-between">
           <StatusBadge kind="po" value={po.status} />
           <span className="text-sm text-slate-400">
-            {new Date(po.createdAt).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}
+            {fmtDate(po.createdAt)}
           </span>
         </div>
 
@@ -161,7 +177,7 @@ export default function PODetail() {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-800">{product?.name || 'Unknown product'}</p>
                     <p className="text-xs text-slate-400">
-                      {line.qtyReceived}/{line.qtyOrdered} received · ₹{line.unitCost} each
+                      {line.qtyReceived}/{line.qtyOrdered} received{showCost && ` · ${inr(line.unitCost)} each`}
                     </p>
                   </div>
                   {remaining > 0 ? (
@@ -171,8 +187,8 @@ export default function PODetail() {
                   )}
                 </div>
                 {receiveMode && remaining > 0 && (
-                  <div className="mt-2">
-                    <Input
+                  <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
+                    <Field label="Received now"><Input
                       type="number"
                       min="0"
                       max={remaining}
@@ -180,7 +196,12 @@ export default function PODetail() {
                       onChange={(e) =>
                         setReceiveQty((q) => ({ ...q, [line.productId]: e.target.value }))
                       }
-                    />
+                    /></Field>
+                    {ops && <>
+                      <Field label="Batch number"><Input value={batch[line.productId]?.batchNo || ''} onChange={(e) => setB(line.productId, { batchNo: e.target.value })} /></Field>
+                      <Field label="Made on"><Input type="date" value={batch[line.productId]?.madeOn || ''} onChange={(e) => setB(line.productId, { madeOn: e.target.value })} /></Field>
+                      <Field label="Best before"><Input type="date" value={batch[line.productId]?.bestBefore || ''} onChange={(e) => setB(line.productId, { bestBefore: e.target.value })} /></Field>
+                    </>}
                   </div>
                 )}
               </div>
@@ -188,10 +209,11 @@ export default function PODetail() {
           })}
         </Card>
 
-        <Card className="flex items-center justify-between">
+        {showCost && <Card className="flex items-center justify-between">
           <span className="text-sm font-medium text-slate-500">Expected total</span>
-          <span className="text-lg font-bold text-slate-900">₹{totalCost.toFixed(2)}</span>
-        </Card>
+          <span className="text-lg font-bold text-slate-900">{inr(totalCost, 2)}</span>
+        </Card>}
+        {ops && receiveMode && <Field label="Note, such as damaged or short items"><Input value={receiveNote} onChange={(e) => setReceiveNote(e.target.value)} /></Field>}
 
         {canMarkOrdered && (
           <Button className="w-full" size="lg" onClick={markOrdered} disabled={busy}>

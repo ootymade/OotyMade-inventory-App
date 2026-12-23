@@ -4,15 +4,12 @@ import { listMovements, listProducts } from '../../db/storage.js'
 import { useRealtimeRefresh } from '../../db/useRealtimeRefresh.js'
 import { PageHeader, Card, EmptyState, Skeleton } from '../../components/ui.jsx'
 import { BoxIcon } from '../../components/icons.jsx'
+import { fmtDateTime } from '../../lib/format.js'
 
 const REALTIME_TABLES = ['movements']
 const LIMIT = 100
 
 const REASON_LABEL = { received: 'Received', sold: 'Sold', damaged: 'Damaged', adjustment: 'Adjusted' }
-
-function formatDate(iso) {
-  return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-}
 
 // Didn't exist before Stage 2b as its own screen — only a per-product
 // history (inside Product detail) and a 5-row Home feed existed. Built
@@ -56,7 +53,7 @@ export default function MovementHistory() {
                     {productNames[m.productId] || 'Unknown product'}
                   </p>
                   <p className="truncate text-xs text-slate-400">
-                    {REASON_LABEL[m.reason] || m.reason} · {m.memberName || 'Unknown'} · {formatDate(m.timestamp)}
+                    {REASON_LABEL[m.reason] || m.reason} · {m.memberName || 'Unknown'} · {fmtDateTime(m.timestamp)}
                   </p>
                 </div>
                 <span className={`shrink-0 text-sm font-bold ${m.quantity < 0 ? 'text-danger-600' : 'text-ok-600'}`}>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
+import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { getDashboardStats } from '../../db/storage.js'
 import { PageHeader, Card, Button, Badge, AdminOnly } from '../../components/ui.jsx'
 import {
@@ -21,10 +22,12 @@ import {
 // src/screens/stock/MovementHistory.jsx (/movements), built entirely
 // from the existing listMovements() read, nothing new in the database.
 export default function InventoryHub() {
+  const { member, can } = useTeamMember()
+  const ops = member.opsLevel >= 3
   const [stats, setStats] = useState(null)
 
   useEffect(() => {
-    getDashboardStats().then(setStats)
+    getDashboardStats().then(setStats).catch(() => {})
   }, [])
 
   const rows = [
@@ -34,9 +37,13 @@ export default function InventoryHub() {
       title: 'Products',
       subtitle: stats ? `${stats.totalProducts} items` : undefined,
     },
-    { to: '/stock-move', icon: PlusIcon, title: 'Stock in / out', subtitle: 'Record a stock movement' },
+    ops && { to: '/batches', icon: BoxIcon, title: 'Batches and expiry', subtitle: 'What to use first, add production' },
+    ops && can('stock.request') && { to: '/counts', icon: ClipboardIcon, title: 'Stock count', subtitle: 'A few products a day' },
+    can('stock.request') && { to: '/stock-move', icon: PlusIcon, title: 'Stock in / out', subtitle: 'Record a stock movement' },
     { to: '/scan', icon: ScanIcon, title: 'Scan', subtitle: 'Look up a product by barcode/QR' },
-    { to: '/purchase-orders', icon: ClipboardIcon, title: 'Purchase orders', subtitle: 'Order stock from a supplier' },
+    ops && can('purchasing.view') && { to: '/reorder', icon: AlertIcon, title: 'Reorder suggestions', subtitle: 'What to buy next' },
+    ops && can('purchasing.view') && { to: '/consignments', icon: TruckIcon, title: 'Consignments', subtitle: 'Blinkit and Amazon FBA' },
+    can('purchasing.view') && { to: '/purchase-orders', icon: ClipboardIcon, title: 'Purchase orders', subtitle: 'Order stock from a supplier' },
     {
       to: '/products?filter=low-stock',
       icon: AlertIcon,
@@ -45,8 +52,8 @@ export default function InventoryHub() {
       badge: stats?.lowStockCount > 0 ? String(stats.lowStockCount) : null,
     },
     { to: '/movements', icon: ReceiptIcon, title: 'Movement history', subtitle: 'Every stock in/out, all products' },
-    { to: '/suppliers', icon: TruckIcon, title: 'Suppliers', subtitle: 'Manage supplier contacts' },
-  ]
+    can('purchasing.view') && { to: '/suppliers', icon: TruckIcon, title: 'Suppliers', subtitle: 'Manage supplier contacts' },
+  ].filter(Boolean)
 
   return (
     <div className="pb-6">

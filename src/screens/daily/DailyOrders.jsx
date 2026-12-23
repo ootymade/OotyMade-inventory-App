@@ -15,6 +15,7 @@ const HISTORY_OPTIONS = [
   { value: 90, label: '90d' },
 ]
 import { ChevronRightIcon } from '../../components/icons.jsx'
+import { fmtDate } from '../../lib/format.js'
 
 const REALTIME_TABLES = ['daily_order_counts']
 
@@ -26,10 +27,6 @@ function daysAgoIso(n) {
   d.setDate(d.getDate() - n)
   return d.toISOString().slice(0, 10)
 }
-function formatDate(dateStr) {
-  return new Date(`${dateStr}T00:00:00`).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-}
-
 export default function DailyOrders() {
   const { member } = useTeamMember()
   const { push } = useToast()
@@ -120,7 +117,7 @@ export default function DailyOrders() {
 
       <div className="space-y-4 px-4 pt-4">
         <div>
-          <p className="mb-2 text-sm font-semibold text-slate-500">Today · {formatDate(today)}</p>
+          <p className="mb-2 text-sm font-semibold text-slate-500">Today · {fmtDate(today)}</p>
           <Card className="divide-y divide-slate-100 !p-0">
             {SALES_CHANNELS.map((channel) => (
               <div key={channel} className="flex items-center justify-between gap-3 px-4 py-3">
@@ -171,7 +168,7 @@ export default function DailyOrders() {
                     className="flex w-full items-center justify-between px-4 py-3"
                     onClick={() => setExpandedDate(expandedDate === d.date ? null : d.date)}
                   >
-                    <span className="text-sm font-medium text-slate-700">{formatDate(d.date)}</span>
+                    <span className="text-sm font-medium text-slate-700">{fmtDate(d.date)}</span>
                     <span className="flex items-center gap-1 text-sm font-semibold text-slate-800">
                       {d.total}
                       <ChevronRightIcon

@@ -1,69 +1,60 @@
 @import "tailwindcss";
+@import "@fontsource-variable/dm-sans";
+@import "@fontsource/playfair-display/600.css";
 
-/* ============================================================
-   Design system — Direction B ("Soft"), approved for Stage 2a.
-   Two token groups below are deliberately swappable:
-   1. --color-slate-*  — the neutral scale. Direction B uses a warm
-      "stone" neutral instead of Tailwind's default cool slate. Every
-      existing `slate-*` class across the app picks this up automatically
-      with no per-screen edit, since these are Tailwind's own color
-      tokens being overridden, not a parallel system.
-   2. --color-brand-*  — the ONE accent color. Still not decided as a
-      real brand color; this is the emerald placeholder from the
-      Direction B preview. Swapping brand colors later is an edit to
-      just these lines — every `brand-*` class in the app follows.
-   ============================================================ */
+/* Design tokens from the operations app plan: brand green for structure and
+   primary buttons, gold for small accents only, cream page, white cards, 1px
+   borders, 8px corners. slate-* is Tailwind's neutral scale re-valued, so every
+   existing class follows. slate-400 and darker pass WCAG AA as text on cream. */
 @theme {
-  /* Neutral scale (overrides Tailwind's built-in slate with a warm stone) */
-  --color-slate-50: #fafaf9;
-  --color-slate-100: #f5f5f4;
-  --color-slate-200: #e7e5e4;
-  --color-slate-300: #d6d3d1;
-  --color-slate-400: #a8a29e;
-  --color-slate-500: #78716c;
-  --color-slate-600: #57534e;
-  --color-slate-700: #44403c;
-  --color-slate-800: #292524;
-  --color-slate-900: #1c1917;
+  --color-slate-50: #f5efe0;
+  --color-slate-100: #f3eee3;
+  --color-slate-200: #e2dac7;
+  --color-slate-300: #a59b85;
+  --color-slate-400: #696150;
+  --color-slate-500: #5b5446;
+  --color-slate-600: #4a4439;
+  --color-slate-700: #38342b;
+  --color-slate-800: #28251e;
+  --color-slate-900: #1a1813;
 
-  /* Accent — placeholder emerald, swappable (see note above) */
-  --color-brand-50: #ecfdf5;
-  --color-brand-100: #d1fae5;
-  --color-brand-400: #34d399;
-  --color-brand-500: #059669;
-  --color-brand-600: #047857;
-  --color-brand-700: #065f46;
-  --color-brand-900: #064e3b;
+  --color-brand-50: #eef3ec;
+  --color-brand-100: #d5e1d1;
+  --color-brand-400: #6f9468;
+  --color-brand-500: #3f6b38;
+  --color-brand-600: #1e3a1a;
+  --color-brand-700: #162c13;
+  --color-brand-900: #0e1d0c;
+  --color-gold: #c9a84c;
 
-  --color-danger-50: #fef2f2;
-  --color-danger-500: #ef4444;
-  --color-danger-600: #dc2626;
-  --color-danger-700: #b91c1c;
+  --color-danger-50: #fcefed;
+  --color-danger-500: #c93a2e;
+  --color-danger-600: #b02a1f;
+  --color-danger-700: #8f2018;
+  --color-warn-50: #fdf3dc;
+  --color-warn-500: #b46a00;
+  --color-warn-600: #935600;
+  --color-warn-700: #7a4700;
+  --color-ok-50: #e9f5ea;
+  --color-ok-500: #2f8a3c;
+  --color-ok-600: #24702f;
+  --color-ok-700: #1b5a25;
+  --color-info-50: #e8f0f8;
+  --color-info-700: #1f4f80;
 
-  --color-warn-50: #fffbeb;
-  --color-warn-500: #f59e0b;
-  --color-warn-600: #d97706;
-  --color-warn-700: #b45309;
-
-  --color-ok-50: #f0fdf4;
-  --color-ok-500: #22c55e;
-  --color-ok-600: #16a34a;
-  --color-ok-700: #15803d;
-
-  --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --font-sans: "DM Sans Variable", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
+  --font-display: "Playfair Display", Georgia, serif;
+  --radius-lg: 8px;
+  --radius-xl: 8px;
+  --radius-2xl: 8px;
+  --radius-3xl: 8px;
 }
 
 :root {
   color-scheme: light;
-  /* Single source of truth for the floating bottom nav's footprint, so
-     the nav itself and every page's bottom padding can never drift out
-     of sync — see BottomNav.jsx and the AppShell wrapper in App.jsx. */
-  --nav-footprint: calc(86px + env(safe-area-inset-bottom));
-
-  /* Radius scale, matching the approved Direction B preview exactly. */
-  --radius-sm: 14px;
-  --radius-md: 20px;
-  --radius-lg: 26px;
+  --nav-footprint: calc(72px + env(safe-area-inset-bottom));
+  --radius-sm: 6px;
+  --radius-md: 8px;
 }
 
 html,
@@ -77,6 +68,12 @@ body {
   font-family: var(--font-sans);
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 3px solid var(--color-gold);
+  outline-offset: 2px;
 }
 
 input,
@@ -94,14 +91,10 @@ button {
   padding-bottom: env(safe-area-inset-bottom);
 }
 
-/* Minimum tap target — raised from 44px to the 48px quality bar */
+/* Minimum tap target — 44px or more on every screen */
 .tap {
   min-height: 48px;
   min-width: 48px;
-}
-
-::-webkit-scrollbar {
-  display: none;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -115,14 +108,11 @@ button {
   }
 }
 
+/* Printing: only #print-area reaches the paper, black on white. */
 @media print {
-  body * {
-    visibility: hidden;
-  }
-  #print-area,
-  #print-area * {
-    visibility: visible;
-  }
+  body { background: #fff; }
+  body * { visibility: hidden; }
+  #print-area, #print-area * { visibility: visible; color: #000; }
   #print-area {
     position: absolute;
     inset: 0;
@@ -130,4 +120,19 @@ button {
     align-items: center;
     justify-content: center;
   }
+  #print-area.sheet { display: block; inset: 0 0 auto 0; }
+  .no-print { display: none !important; }
+}
+@page { size: A4; margin: 10mm; }
+
+/* Address labels: A4, two columns of boxes, bold Arial. */
+.label-sheet { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; background: #fff; }
+.address-label {
+  break-inside: avoid;
+  min-height: 60mm;
+  border: 1.5px solid #000;
+  padding: 5mm;
+  font: bold 13pt/1.35 Arial, Helvetica, sans-serif;
+  color: #000;
+  overflow-wrap: anywhere;
 }

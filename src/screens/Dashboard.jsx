@@ -3,7 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { getHomeSummary, getUnseenNoticeCount } from '../db/storage.js'
 import { useRealtimeRefresh } from '../db/useRealtimeRefresh.js'
 import { useTeamMember } from '../context/TeamMemberContext.jsx'
-import { Card, Button, EmptyState, AdminOnly, Skeleton, Badge } from '../components/ui.jsx'
+import { Card, Button, EmptyState, AdminOnly, InlineNotice, Skeleton, Badge } from '../components/ui.jsx'
 import {
   ScanIcon,
   PlusIcon,
@@ -20,7 +20,7 @@ import {
 const REALTIME_TABLES = ['products', 'movements', 'purchase_orders', 'invoices', 'shopify_orders', 'team_notices', 'shipments']
 
 function formatMoney(n) {
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n || 0)
 }
 
 function timeAgo(iso) {
@@ -39,7 +39,7 @@ const REASON_LABEL = { received: 'Received', sold: 'Sold', damaged: 'Damaged', a
 
 function Tile({ to, icon: Icon, label, value }) {
   return (
-    <Link to={to} className="flex flex-col items-start gap-2 rounded-[var(--radius-lg)] bg-white p-4 shadow-[0_2px_8px_rgba(28,25,23,0.07)]">
+    <Link to={to} className="flex flex-col items-start gap-2 rounded-[var(--radius-lg)] border border-slate-200 bg-white p-4">
       <div className="flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700">
         <Icon className="h-5 w-5" />
       </div>
@@ -55,11 +55,11 @@ function Tile({ to, icon: Icon, label, value }) {
 // pretending there is just no pinned announcement.
 function TeamTile({ unseen, pinnedNotice, ready }) {
   return (
-    <Link to="/team-board" className="flex flex-col items-start gap-2 rounded-[var(--radius-lg)] bg-white p-4 shadow-[0_2px_8px_rgba(28,25,23,0.07)]">
+    <Link to="/team-board" className="flex flex-col items-start gap-2 rounded-[var(--radius-lg)] border border-slate-200 bg-white p-4">
       <div className="relative flex h-10 w-10 items-center justify-center rounded-full bg-brand-50 text-brand-700">
         <BellIcon className="h-5 w-5" />
         {unseen > 0 && (
-          <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger-600 text-[10px] font-bold text-white">
+          <span className="absolute -right-1 -top-1 flex h-4 w-4 items-center justify-center rounded-full bg-danger-600 text-xs font-bold text-white">
             {unseen > 9 ? '9+' : unseen}
           </span>
         )}
@@ -73,13 +73,19 @@ function TeamTile({ unseen, pinnedNotice, ready }) {
 }
 
 export default function Dashboard() {
-  const { member, clearMember } = useTeamMember()
+  const { member } = useTeamMember()
   const navigate = useNavigate()
   const [summary, setSummary] = useState(null)
+  const [error, setError] = useState('')
   const [unseenNotices, setUnseenNotices] = useState(0)
 
   const load = useCallback(async () => {
-    setSummary(await getHomeSummary())
+    try {
+      setSummary(await getHomeSummary())
+      setError('')
+    } catch (err) {
+      setError(err.message)
+    }
   }, [])
 
   useEffect(() => {
@@ -91,6 +97,8 @@ export default function Dashboard() {
   }, [load])
 
   useRealtimeRefresh(REALTIME_TABLES, load)
+
+  if (!summary && error) return <div className="p-4"><InlineNotice tone="danger" title="This could not be loaded" action={<Button size="sm" variant="outline" onClick={load}>Try again</Button>}>{error}</InlineNotice></div>
 
   if (!summary) {
     return (
@@ -124,39 +132,11 @@ export default function Dashboard() {
 
   return (
     <div className="pb-6">
-      <div className="safe-top bg-brand-900 px-4 pb-6 pt-5 text-white">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-sm text-brand-100">Hi, {member?.name}</p>
-            <h1 className="text-xl font-bold">Home</h1>
-          </div>
-          <div className="flex items-center gap-2">
-            <Link
-              to="/team-board"
-              className="tap relative flex h-10 w-10 items-center justify-center rounded-full bg-white/10"
-              aria-label="Team board"
-            >
-              <BellIcon className="h-5 w-5" />
-              {unseenNotices > 0 && (
-                <span className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-danger-600 text-[10px] font-bold text-white">
-                  {unseenNotices > 9 ? '9+' : unseenNotices}
-                </span>
-              )}
-            </Link>
-            <button
-              onClick={() => {
-                if (confirm('Switch user on this phone?')) clearMember()
-              }}
-              className="tap flex h-10 w-10 items-center justify-center rounded-full bg-white/10 text-sm font-bold"
-              aria-label="Switch user"
-            >
-              {member?.name?.[0]?.toUpperCase()}
-            </button>
-          </div>
-        </div>
+      <div className="px-4 pb-3 pt-4">
+        <h1 className="font-display text-2xl font-semibold text-brand-600">Hi, {member.name.split(' ')[0]}</h1>
       </div>
 
-      <div className="-mt-4 px-4">
+      <div className="px-4">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {tiles.map((t) => (
             <Tile key={t.to} {...t} />

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../../context/AuthContext.jsx'
 import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { supabase } from '../../db/supabaseClient.js'
+import { passwordProblem } from '../../lib/password.js'
 import { PageHeader, Field, Input, Button } from '../../components/ui.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 
@@ -18,12 +19,9 @@ export default function ChangePassword() {
   const submit = async (e) => {
     e.preventDefault()
     setError('')
-    if (next.length < 8) {
-      setError('New password must be at least 8 characters')
-      return
-    }
-    if (next !== confirm) {
-      setError("New passwords don't match")
+    const problem = passwordProblem(next, confirm, session.user.email)
+    if (problem) {
+      setError(problem)
       return
     }
     setSaving(true)
@@ -41,7 +39,9 @@ export default function ChangePassword() {
       }
       const { error: updateError } = await supabase.auth.updateUser({ password: next })
       if (updateError) throw updateError
-      push('Password changed', { tone: 'success' })
+      await supabase.rpc('log_password_change', { p_how: 'change password' })
+      await supabase.auth.signOut({ scope: 'others' })
+      push('Password changed. Other phones signed in to this account were signed out.', { tone: 'success' })
       setCurrent('')
       setNext('')
       setConfirm('')
@@ -68,7 +68,7 @@ export default function ChangePassword() {
           />
         </Field>
 
-        <Field label="New password" hint="At least 8 characters">
+        <Field label="New password" hint="At least 10 characters. Three or four unrelated words work well.">
           <Input
             type="password"
             autoComplete="new-password"

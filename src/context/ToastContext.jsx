@@ -23,17 +23,17 @@ export function ToastProvider({ children }) {
   return (
     <ToastContext.Provider value={{ push, dismiss }}>
       {children}
-      <div className="fixed inset-x-0 top-0 z-50 flex flex-col items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
+      <div className="pointer-events-none fixed inset-x-0 top-0 z-[60] flex flex-col items-center gap-2 px-4 pt-[calc(env(safe-area-inset-top)+0.75rem)]">
         {toasts.map((t) => (
           <div
             key={t.id}
             role="status"
             className={
-              'w-full max-w-md rounded-[var(--radius-md)] px-4 py-3.5 text-sm font-semibold shadow-[0_10px_28px_rgba(28,25,23,0.18)] ' +
+              'w-full max-w-md rounded-[var(--radius-md)] px-4 py-3.5 text-sm font-semibold shadow-lg ' +
               (t.tone === 'error'
                 ? 'bg-danger-600 text-white'
                 : t.tone === 'warn'
-                  ? 'bg-warn-500 text-white'
+                  ? 'bg-warn-600 text-white'
                   : t.tone === 'success'
                     ? 'bg-ok-600 text-white'
                     : 'bg-slate-900 text-white')

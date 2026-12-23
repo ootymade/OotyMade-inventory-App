@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { listProducts, listCategories, listSuppliers } from '../../db/storage.js'
+import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { useRealtimeRefresh } from '../../db/useRealtimeRefresh.js'
 import { formatWeight, productWeightGrams } from '../../lib/weight.js'
 import { PageHeader, SearchBox, Select, Badge, Card, EmptyState, Button, Skeleton } from '../../components/ui.jsx'
@@ -9,6 +10,7 @@ import { PlusIcon, BoxIcon } from '../../components/icons.jsx'
 const REALTIME_TABLES = ['products']
 
 export default function ProductList() {
+  const { can } = useTeamMember()
   const [params, setParams] = useSearchParams()
   const [products, setProducts] = useState(null)
   const [categories, setCategories] = useState([])
@@ -62,7 +64,7 @@ export default function ProductList() {
         title="Products"
         subtitle={visible ? `${visible.length} item${visible.length === 1 ? '' : 's'}` : undefined}
         right={
-          <Link to="/products/new">
+          can('products.edit') && <Link to="/products/new">
             <Button size="sm" className="!px-3">
               <PlusIcon className="h-4 w-4" /> Add
             </Button>
@@ -167,7 +169,7 @@ export default function ProductList() {
                         <Badge tone={low ? 'danger' : 'slate'}>
                           {p.quantity} {p.unit}
                         </Badge>
-                        {weight > 0 && <p className="mt-1 text-[11px] text-slate-400">{formatWeight(weight)}</p>}
+                        {weight > 0 && <p className="mt-1 text-xs text-slate-400">{formatWeight(weight)}</p>}
                       </div>
                     </Link>
                   </li>

@@ -334,10 +334,10 @@ export default function ShopifyOrderList({ embedded = false }) {
                       {(o.fulfillmentStatus || '').replace(/_/g, ' ').toLowerCase() || 'unknown'}
                     </Badge>
                     {o.paymentHold && (
-                      <p className="mt-1 text-[11px] font-semibold text-danger-600">Payment issue — do not ship</p>
+                      <p className="mt-1 text-xs font-semibold text-danger-600">Payment issue — do not ship</p>
                     )}
                     {o.totalPrice != null && (
-                      <p className="mt-1 text-[11px] text-slate-400">
+                      <p className="mt-1 text-xs text-slate-400">
                         {new Intl.NumberFormat(undefined, { style: 'currency', currency: o.currency || 'INR', maximumFractionDigits: 0 }).format(o.totalPrice)}
                       </p>
                     )}

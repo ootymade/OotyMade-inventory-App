@@ -45,7 +45,9 @@ export default function ProductForm() {
   const isEdit = Boolean(id)
   const navigate = useNavigate()
   const { push } = useToast()
-  const { member } = useTeamMember()
+  const { member, can } = useTeamMember()
+  const ops = member.opsLevel >= 3
+  const showCost = !ops || can('cost.view')
   const fileInput = useRef(null)
 
   const [loading, setLoading] = useState(isEdit)
@@ -116,7 +118,8 @@ export default function ProductForm() {
     setSaving(true)
     try {
       if (isEdit) {
-        await updateProduct(id, form)
+        // the cost goes only when this person can see it and changed it
+        await updateProduct(id, { ...form, unitCost: showCost && Number(form.unitCost) !== Number(original.unitCost) ? form.unitCost : undefined })
         if (packSizeChanged) {
           await setProductPackSize({
             productId: id,
@@ -279,9 +282,12 @@ export default function ProductForm() {
           </AdminOnly>
         )}
 
-        <Field label="Unit cost (₹)" hint="Used to estimate total stock value">
+        {showCost && <Field label="Unit cost (₹)" hint="Used to estimate total stock value">
           <Input type="number" min="0" step="0.01" value={form.unitCost} onChange={set('unitCost')} />
-        </Field>
+        </Field>}
+        {ops && isEdit && <Field label="Shelf or bin" hint="Shown on the pack screen">
+          <Input value={form.location || ''} onChange={set('location')} />
+        </Field>}
 
         <Field label="Supplier">
           <Select value={form.supplierId} onChange={set('supplierId')}>

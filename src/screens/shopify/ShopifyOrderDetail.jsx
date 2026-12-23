@@ -18,31 +18,22 @@ import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { PageHeader, Card, Badge, StatusBadge, AdminOnly, Button, Input, Select, Spinner, EmptyState } from '../../components/ui.jsx'
 import { ShoppingBagIcon } from '../../components/icons.jsx'
+import OrderOps, { PaymentBadge } from '../../components/OrderOps.jsx'
 import OrderNotes from '../../components/OrderNotes.jsx'
+import { fmtDateTime } from '../../lib/format.js'
 
 const OTHER_COURIER = '__other__'
 
 const REALTIME_TABLES = ['shopify_sync_ping']
 
-function formatDate(iso) {
-  if (!iso) return '—'
-  return new Date(iso).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
 function money(amount, currency) {
   if (amount == null) return null
-  return new Intl.NumberFormat(undefined, { style: 'currency', currency: currency || 'INR' }).format(amount)
+  return new Intl.NumberFormat('en-IN', { style: 'currency', currency: currency || 'INR' }).format(amount)
 }
 
 export default function ShopifyOrderDetail() {
   const { id } = useParams()
-  const { member } = useTeamMember()
+  const { member, can } = useTeamMember()
   const { push } = useToast()
   const [data, setData] = useState(null)
   const [notFound, setNotFound] = useState(false)
@@ -170,25 +161,32 @@ export default function ShopifyOrderDetail() {
 
   const { order, items } = data
   const addr = order.shippingAddress
+  const ops = member.opsLevel >= 3
+  const canPack = can('orders.pack')
+  const trackingUrl = shipment ? buildTrackingUrl(shipment.courierName, shipment.trackingNumber, couriers) : ''
+  const moved = ['shipped', 'delivered'].includes(order.workflowStatus)
+  const toPack = !order.cancelledAt && ['new', 'packing'].includes(order.workflowStatus) && order.fulfillmentStatus !== 'FULFILLED'
 
   return (
-    <div className="space-y-4 px-4 pb-8 pt-4">
+    <div>
       <PageHeader title={order.orderNumber} back />
+      <div className="space-y-4 px-4 pb-8 pt-2">
 
       <Card className="space-y-2">
         <div className="flex items-center justify-between">
           <StatusBadge kind="shopify" value={order.workflowStatus} />
           <Badge tone="brand">{(order.fulfillmentStatus || '').replace(/_/g, ' ').toLowerCase() || 'unknown'}</Badge>
         </div>
-        <p className="text-xs text-slate-400">Placed {formatDate(order.createdAt)}</p>
+        {ops && <PaymentBadge label={order.paymentLabel} />}
+        <p className="text-xs text-slate-400">Placed {fmtDateTime(order.createdAt)}</p>
         {order.workflowUpdatedBy && (
           <p className="text-xs text-slate-400">
             Last moved by {teamNames[order.workflowUpdatedBy] || 'a team member'}
-            {order.workflowUpdatedAt && ` · ${formatDate(order.workflowUpdatedAt)}`}
+            {order.workflowUpdatedAt && ` · ${fmtDateTime(order.workflowUpdatedAt)}`}
           </p>
         )}
         {order.paymentHold && <p className="text-xs font-semibold text-danger-600">Payment issue — do not ship</p>}
-        {order.cancelledAt && <p className="text-xs text-slate-400">Cancelled {formatDate(order.cancelledAt)}</p>}
+        {order.cancelledAt && <p className="text-xs text-slate-400">Cancelled {fmtDateTime(order.cancelledAt)}</p>}
         {order.financialStatus && !['PAID', 'AUTHORIZED', 'PARTIALLY_REFUNDED'].includes(order.financialStatus) && (
           <AdminOnly>
             <p className="text-xs text-slate-400">Payment status: {order.financialStatus.toLowerCase()}</p>
@@ -196,8 +194,21 @@ export default function ShopifyOrderDetail() {
         )}
       </Card>
 
-      <Card className="space-y-2.5">
-        <p className="text-xs font-semibold text-slate-500">Workflow</p>
+      <OrderOps
+        shopifyOrderId={id}
+        onChange={load}
+        order={{
+          toPack,
+          done: Boolean(order.cancelledAt) || order.workflowStatus === 'delivered',
+          shipped: moved || order.fulfillmentStatus === 'FULFILLED',
+          paymentLabel: order.paymentLabel,
+          phoneKey: order.phoneKey,
+          vars: { name: order.customerName, order: order.orderNumber, courier: shipment?.courierName, awb: shipment?.trackingNumber, link: trackingUrl },
+        }}
+      />
+
+      {canPack && <Card className="space-y-2.5">
+        <p className="text-sm font-semibold text-slate-700">Workflow</p>
         {order.paymentHold && (
           <p className="text-xs font-semibold text-danger-600">
             {order.cancelledAt ? 'This order is cancelled.' : 'This order has a payment issue.'} Packing, Packed and
@@ -213,7 +224,10 @@ export default function ShopifyOrderDetail() {
             // every other step, forward or back.
             if (!member?.isAdmin && stepIndex !== currentIndex + 1) return null
 
-            const blocked = order.paymentHold && HOLD_BLOCKED_STEPS.includes(step)
+            // Packed goes through the pack screen; an admin can still give a reason.
+            const needsPackScreen = ops && step === 'packed' && stepIndex > currentIndex
+            if (needsPackScreen && !member?.isAdmin) return null
+            const blocked = needsPackScreen || ((order.paymentHold || order.onHold) && HOLD_BLOCKED_STEPS.includes(step))
             // Staff have no override, at any status — the banner above
             // already explains why, so just omit the button entirely.
             if (blocked && !member?.isAdmin) return null
@@ -254,15 +268,16 @@ export default function ShopifyOrderDetail() {
         {order.workflowHoldOverrideReason && (
           <p className="text-xs text-slate-400">
             Payment hold overridden by {teamNames[order.workflowHoldOverrideBy] || 'a team member'}
-            {order.workflowHoldOverrideAt && ` on ${formatDate(order.workflowHoldOverrideAt)}`}: "{order.workflowHoldOverrideReason}"
+            {order.workflowHoldOverrideAt && ` on ${fmtDateTime(order.workflowHoldOverrideAt)}`}: "{order.workflowHoldOverrideReason}"
           </p>
         )}
-      </Card>
+      </Card>}
 
-      <Card className="space-y-2.5">
-        <p className="text-xs font-semibold text-slate-500">Shipment</p>
+      {!canPack && shipment && <Card className="text-sm">{shipment.courierName}, {shipment.trackingNumber}{trackingUrl && <a className="ml-3 font-semibold text-brand-600 underline" href={trackingUrl} target="_blank" rel="noreferrer">Track</a>}</Card>}
+      {canPack && <Card className="space-y-2.5">
+        <p className="text-sm font-semibold text-slate-700">Shipment</p>
         <div className="flex gap-2">
-          <Select value={courierChoice} onChange={(e) => setCourierChoice(e.target.value)} className="flex-1">
+          <Select value={courierChoice} aria-label="Courier" onChange={(e) => setCourierChoice(e.target.value)} className="flex-1">
             <option value="">Pick a courier…</option>
             {couriers.map((c) => (
               <option key={c.id} value={c.name}>
@@ -275,7 +290,7 @@ export default function ShopifyOrderDetail() {
         {courierChoice === OTHER_COURIER && (
           <Input value={courierOther} onChange={(e) => setCourierOther(e.target.value)} placeholder="Courier name" />
         )}
-        <Input value={trackingInput} onChange={(e) => setTrackingInput(e.target.value)} placeholder="Tracking number" />
+        <Input value={trackingInput} onChange={(e) => setTrackingInput(e.target.value)} aria-label="Tracking number" placeholder="Tracking number" />
         <Button size="sm" variant="outline" onClick={saveShipment} disabled={savingShipment}>
           {savingShipment ? <Spinner className="h-4 w-4" /> : 'Save tracking'}
         </Button>
@@ -302,7 +317,7 @@ export default function ShopifyOrderDetail() {
             </Button>
           </div>
         )}
-      </Card>
+      </Card>}
 
       <Card className="space-y-1.5 text-sm">
         <p className="font-semibold text-slate-800">{order.customerName || 'No name on order'}</p>
@@ -365,6 +380,7 @@ export default function ShopifyOrderDetail() {
       )}
 
       <OrderNotes shopifyOrderId={id} />
+      </div>
     </div>
   )
 }

@@ -12,12 +12,9 @@ import { useRealtimeRefresh } from '../db/useRealtimeRefresh.js'
 import { useTeamMember } from '../context/TeamMemberContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { Card, Textarea, Input, Button, Badge, Spinner, InlineNotice } from './ui.jsx'
+import { fmtDateTime } from '../lib/format.js'
 
 const REALTIME_TABLES = ['order_notes']
-
-function formatDate(iso) {
-  return new Date(iso).toLocaleString(undefined, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
-}
 
 // One note thread per order — shared by both Shopify orders and direct
 // orders (pass exactly one of shopifyOrderId/invoiceId). Permanent log:
@@ -145,7 +142,7 @@ export default function OrderNotes({ shopifyOrderId, invoiceId }) {
                 </Badge>
               )}
               <p className="whitespace-pre-wrap text-slate-700">{n.body}</p>
-              <p className="mt-1 text-xs text-slate-400">{formatDate(n.createdAt)}</p>
+              <p className="mt-1 text-xs text-slate-400">{fmtDateTime(n.createdAt)}</p>
               {member?.isAdmin && (
                 <>
                   {hidingId === n.id ? (

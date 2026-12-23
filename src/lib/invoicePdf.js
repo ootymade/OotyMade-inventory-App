@@ -1,18 +1,20 @@
 import { jsPDF } from 'jspdf'
 import autoTable from 'jspdf-autotable'
 import { BUSINESS } from '../db/businessInfo.js'
+import { fmtDate } from './format.js'
 
 function formatMoney(n) {
   return `Rs. ${Number(n || 0).toFixed(2)}`
 }
 
-function formatDate(iso) {
-  return new Date(iso).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })
-}
-
 // Builds the invoice/proforma PDF and returns the jsPDF document (caller
 // decides whether to download it or turn it into a Blob for sharing).
-export function buildInvoicePdf({ invoice, items }) {
+// `entity` is the company the invoice belongs to (operations app); without it
+// the original single-company details are used.
+export function buildInvoicePdf({ invoice, items, entity }) {
+  const seller = entity
+    ? { name: entity.legal_name, address: entity.address || BUSINESS.address, gstin: entity.gstin }
+    : BUSINESS
   const doc = new jsPDF({ unit: 'pt', format: 'a4' })
   const pageWidth = doc.internal.pageSize.getWidth()
   const margin = 40
@@ -24,16 +26,16 @@ export function buildInvoicePdf({ invoice, items }) {
   // --- Header: business details ---
   doc.setFont('helvetica', 'bold')
   doc.setFontSize(16)
-  doc.text(BUSINESS.name, margin, y)
+  doc.text(seller.name, margin, y)
   y += 18
 
   doc.setFont('helvetica', 'normal')
   doc.setFontSize(9)
-  const addressLines = doc.splitTextToSize(BUSINESS.address, pageWidth - margin * 2 - 160)
+  const addressLines = doc.splitTextToSize(seller.address, pageWidth - margin * 2 - 160)
   doc.text(addressLines, margin, y)
   y += addressLines.length * 11
   if (isGst) {
-    doc.text(`GSTIN: ${BUSINESS.gstin}`, margin, y)
+    doc.text(`GSTIN: ${seller.gstin}`, margin, y)
     y += 12
   }
   doc.text(`Phone: ${BUSINESS.phones.join(', ')}`, margin, y)
@@ -47,11 +49,11 @@ export function buildInvoicePdf({ invoice, items }) {
   doc.setFontSize(9)
   const metaY = margin + 18
   if (isGst) {
-    doc.text(`Invoice #: INV-${invoice.invoiceNumber}`, pageWidth - margin, metaY, { align: 'right' })
+    doc.text(`Invoice #: ${invoice.invoiceRef}`, pageWidth - margin, metaY, { align: 'right' })
   } else {
     doc.text('Quote (no fixed invoice number)', pageWidth - margin, metaY, { align: 'right' })
   }
-  doc.text(`Date: ${formatDate(invoice.createdAt)}`, pageWidth - margin, metaY + 14, { align: 'right' })
+  doc.text(`Date: ${fmtDate(invoice.createdAt)}`, pageWidth - margin, metaY + 14, { align: 'right' })
 
   y = Math.max(y, metaY + 40)
   doc.setDrawColor(200)
@@ -98,7 +100,7 @@ export function buildInvoicePdf({ invoice, items }) {
       formatMoney(it.lineTotal),
     ]),
     styles: { fontSize: 9, cellPadding: 6 },
-    headStyles: { fillColor: [15, 23, 42] },
+    headStyles: { fillColor: [30, 58, 26] },
     columnStyles: { 0: { cellWidth: 24 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' } },
   })
 
@@ -118,7 +120,8 @@ export function buildInvoicePdf({ invoice, items }) {
   if (invoice.sgst > 0) row('SGST', formatMoney(invoice.sgst))
   if (invoice.igst > 0) row('IGST', formatMoney(invoice.igst))
   doc.setDrawColor(200)
-  doc.line(totalsX, y - 4, pageWidth - margin, y - 4)
+  doc.line(totalsX, y - 8, pageWidth - margin, y - 8)
+  y += 6
   row('Total', formatMoney(invoice.total), true)
   y += 10
 
@@ -148,17 +151,14 @@ export function buildInvoicePdf({ invoice, items }) {
   return doc
 }
 
-export function downloadInvoicePdf({ invoice, items }) {
-  const doc = buildInvoicePdf({ invoice, items })
-  const filename = invoice.kind === 'gst' ? `Invoice-INV-${invoice.invoiceNumber}.pdf` : `Proforma-${invoice.id.slice(0, 8)}.pdf`
-  doc.save(filename)
+export function downloadInvoicePdf(data) {
+  buildInvoicePdf(data).save(invoiceFilename(data.invoice))
 }
 
-export async function invoicePdfBlob({ invoice, items }) {
-  const doc = buildInvoicePdf({ invoice, items })
-  return doc.output('blob')
+export async function invoicePdfBlob(data) {
+  return buildInvoicePdf(data).output('blob')
 }
 
 export function invoiceFilename(invoice) {
-  return invoice.kind === 'gst' ? `Invoice-INV-${invoice.invoiceNumber}.pdf` : `Proforma-${invoice.id.slice(0, 8)}.pdf`
+  return invoice.kind === 'gst' ? `Invoice-${invoice.invoiceRef.replace(/[^A-Za-z0-9-]+/g, '-')}.pdf` : `Proforma-${invoice.id.slice(0, 8)}.pdf`
 }

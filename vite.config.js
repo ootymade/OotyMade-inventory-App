@@ -19,13 +19,12 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons/icon-192.png', 'icons/icon-512.png'],
       manifest: {
-        name: 'Ooty Inventory',
-        short_name: 'Inventory',
-        description: 'Mobile inventory management for small teams',
-        theme_color: '#0f172a',
-        background_color: '#f8fafc',
+        name: 'OotyMade Operations',
+        short_name: 'OotyMade',
+        description: 'Orders, packing, stock and customers for the OotyMade team',
+        theme_color: '#1e3a1a',
+        background_color: '#f5efe0',
         display: 'standalone',
-        orientation: 'portrait',
         start_url: BASE_PATH,
         scope: BASE_PATH,
         icons: [

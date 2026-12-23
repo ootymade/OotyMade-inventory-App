@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { listPurchaseOrders, listSuppliers } from '../../db/storage.js'
 import { useRealtimeRefresh } from '../../db/useRealtimeRefresh.js'
 import { PageHeader, StatusBadge, SegmentedControl, Button, EmptyState, Card, Skeleton, getStatusMeta } from '../../components/ui.jsx'
+import { useTeamMember } from '../../context/TeamMemberContext.jsx'
+import { inr } from '../../lib/format.js'
 import { PlusIcon, ClipboardIcon } from '../../components/icons.jsx'
 
 const REALTIME_TABLES = ['purchase_orders']
@@ -16,6 +18,7 @@ const TABS = [
 ]
 
 export default function POList() {
+  const { can } = useTeamMember()
   const [params, setParams] = useSearchParams()
   const status = params.get('status') || 'all'
   const [orders, setOrders] = useState(null)
@@ -42,7 +45,7 @@ export default function POList() {
       <PageHeader
         title="Purchase orders"
         right={
-          <Link to="/purchase-orders/new">
+          can('purchasing.edit') && <Link to="/purchase-orders/new">
             <Button size="sm" className="!px-3">
               <PlusIcon className="h-4 w-4" /> New
             </Button>
@@ -71,7 +74,7 @@ export default function POList() {
             title="No purchase orders"
             subtitle="Create one to order stock from a supplier"
             action={
-              <Link to="/purchase-orders/new">
+              can('purchasing.edit') && <Link to="/purchase-orders/new">
                 <Button>New purchase order</Button>
               </Link>
             }
@@ -89,7 +92,7 @@ export default function POList() {
                         {suppliers[po.supplierId]?.name || 'Unknown supplier'}
                       </p>
                       <p className="text-xs text-slate-400">
-                        {itemCount} item{itemCount === 1 ? '' : 's'} · ₹{totalCost.toFixed(0)}
+                        {itemCount} item{itemCount === 1 ? '' : 's'}{can('cost.view') && ` · ${inr(totalCost, 0)}`}
                       </p>
                     </div>
                     <StatusBadge kind="po" value={po.status} />

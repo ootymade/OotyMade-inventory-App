@@ -4,12 +4,9 @@ import { listInvoices } from '../../db/storage.js'
 import { useRealtimeRefresh } from '../../db/useRealtimeRefresh.js'
 import { PageHeader, SearchBox, Card, StatusBadge, Button, EmptyState, Skeleton } from '../../components/ui.jsx'
 import { PlusIcon, ClipboardIcon } from '../../components/icons.jsx'
+import { fmtDate } from '../../lib/format.js'
 
 const REALTIME_TABLES = ['invoices']
-
-function formatDate(iso) {
-  return new Date(iso).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-}
 
 // `embedded`: used when this list is shown as one tab of the Orders hub
 // (/orders) instead of its own standalone route — skips the page header
@@ -86,10 +83,10 @@ export default function DirectOrderList({ embedded = false }) {
                   <div className="min-w-0">
                     <p className="truncate text-sm font-semibold text-slate-800">
                       {o.customerName}
-                      {o.kind === 'gst' && <span className="text-slate-400"> · INV-{o.invoiceNumber}</span>}
+                      {o.kind === 'gst' && <span className="text-slate-400"> · {o.invoiceRef}</span>}
                     </p>
                     <p className="text-xs text-slate-400">
-                      {formatDate(o.createdAt)} · ₹{o.total.toFixed(2)}
+                      {fmtDate(o.createdAt)} · ₹{o.total.toFixed(2)}
                     </p>
                   </div>
                   <StatusBadge kind="direct" value={o.status} />

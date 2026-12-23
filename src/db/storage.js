@@ -6,6 +6,12 @@ import { supabase } from './supabaseClient.js'
 import { sortByCategoryOrder } from './categoryOrder.js'
 import { BUSINESS, DEFAULT_GST_RATE } from './businessInfo.js'
 
+// How much of the operations SQL is applied (see TeamMemberContext). At 3,
+// cost prices live in their own table and stock/status changes go through
+// functions with role checks; below that everything works as it always did.
+let opsLevel = 0
+export const setOpsLevel = (n) => { opsLevel = n }
+
 const clean = (str) => (str ?? '').toString().trim()
 
 // ---------------------------------------------------------------------------
@@ -28,6 +34,8 @@ function rowToProduct(row) {
     packSizeGrams: row.pack_size_grams != null ? Number(row.pack_size_grams) : null,
     hasBeenCounted: row.has_been_counted !== false,
     gstRate: row.gst_rate != null ? Number(row.gst_rate) : null,
+    location: row.location || '',
+    lastCountedAt: row.last_counted_at || null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -67,7 +75,7 @@ function rowToPO(row) {
     id: row.id,
     supplierId: row.supplier_id || '',
     status: row.status,
-    items: row.items || [],
+    items: (row.items || []).map((i) => ({ ...i, unitCost: Number(i.unitCost) || 0 })),
     note: row.note || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at,
@@ -83,6 +91,32 @@ function must(error) {
   throw err
 }
 
+// Reads every row: Supabase returns at most 1,000 per request.
+async function allRows(makeQuery) {
+  const out = []
+  for (let i = 0; ; i += 1000) {
+    const { data, error } = await makeQuery().range(i, i + 999)
+    must(error)
+    out.push(...data)
+    if (data.length < 1000) return out
+  }
+}
+
+// Adds cost prices for people allowed to see them (for anyone else the
+// database returns no rows, and cost stays 0).
+async function withCosts(products) {
+  if (opsLevel < 3 || !products.length) return products
+  const { data } = await supabase.from('price_costs').select('product_id, unit_cost')
+  const costs = new Map((data || []).map((c) => [c.product_id, Number(c.unit_cost)]))
+  return products.map((p) => ({ ...p, unitCost: costs.get(p.id) || 0 }))
+}
+async function withPoCosts(pos) {
+  if (opsLevel < 3 || !pos.length) return pos
+  const { data } = await supabase.from('po_costs').select('*').in('po_id', pos.map((p) => p.id))
+  const costs = new Map((data || []).map((c) => [c.po_id + c.product_id, Number(c.unit_cost)]))
+  return pos.map((p) => ({ ...p, items: p.items.map((i) => ({ ...i, unitCost: costs.get(p.id + i.productId) || 0 })) }))
+}
+
 // ---------------------------------------------------------------------------
 // Products
 // ---------------------------------------------------------------------------
@@ -93,7 +127,7 @@ export async function listProducts({ search = '', category = '', supplierId = ''
   if (supplierId) query = query.eq('supplier_id', supplierId)
   const { data, error } = await query
   must(error)
-  let items = data.map(rowToProduct)
+  let items = await withCosts(data.map(rowToProduct))
   if (search) {
     const q = search.toLowerCase()
     items = items.filter(
@@ -109,7 +143,7 @@ export async function listProducts({ search = '', category = '', supplierId = ''
 export async function getProduct(id) {
   const { data, error } = await supabase.from('products').select('*').eq('id', id).maybeSingle()
   must(error)
-  return data ? rowToProduct(data) : undefined
+  return data ? (await withCosts([rowToProduct(data)]))[0] : undefined
 }
 
 export async function getProductByCode(code) {
@@ -117,7 +151,7 @@ export async function getProductByCode(code) {
   if (!c) return undefined
   const { data, error } = await supabase.from('products').select('*').ilike('sku', c).maybeSingle()
   must(error)
-  return data ? rowToProduct(data) : undefined
+  return data ? (await withCosts([rowToProduct(data)]))[0] : undefined
 }
 
 export async function listCategories() {
@@ -153,7 +187,7 @@ export async function createProduct(data, member) {
   must(error)
   const product = rowToProduct(inserted)
 
-  if (quantity > 0) {
+  if (quantity > 0 && opsLevel < 3) { // later the database records it itself
     await supabase.from('movements').insert({
       product_id: product.id,
       type: 'in',
@@ -179,7 +213,8 @@ export async function updateProduct(id, data) {
   if (data.unit !== undefined) row.unit = data.unit
   if (data.lowStockThreshold !== undefined) row.low_stock_threshold = Number(data.lowStockThreshold) || 0
   if (data.supplierId !== undefined) row.supplier_id = data.supplierId || null
-  if (data.unitCost !== undefined) row.unit_cost = Number(data.unitCost) || 0
+  if (data.location !== undefined && opsLevel >= 3) row.location = clean(data.location)
+  if (data.unitCost !== undefined && opsLevel < 3) row.unit_cost = Number(data.unitCost) || 0
   if (data.photo !== undefined) row.photo = data.photo
   if (data.hsnCode !== undefined) row.hsn_code = clean(data.hsnCode) || '1806'
   // pack_size_grams, gst_rate, quantity and has_been_counted are not writable
@@ -190,6 +225,10 @@ export async function updateProduct(id, data) {
 
   const { data: updated, error } = await supabase.from('products').update(row).eq('id', id).select().single()
   must(error)
+  if (data.unitCost !== undefined && opsLevel >= 3) {
+    const { error: costError } = await supabase.rpc('set_product_cost', { p_product_id: id, p_cost: Number(data.unitCost) || 0 })
+    must(costError)
+  }
   return rowToProduct(updated)
 }
 
@@ -316,10 +355,12 @@ export async function deleteSupplier(id) {
 // ---------------------------------------------------------------------------
 
 export async function listMovements({ productId = '', limit = 0 } = {}) {
-  let query = supabase.from('movements').select('*').order('timestamp', { ascending: false })
-  if (productId) query = query.eq('product_id', productId)
-  if (limit) query = query.limit(limit)
-  const { data, error } = await query
+  const base = () => {
+    const q = supabase.from('movements').select('*').order('timestamp', { ascending: false }).order('id')
+    return productId ? q.eq('product_id', productId) : q
+  }
+  if (!limit) return (await allRows(base)).map(rowToMovement)
+  const { data, error } = await base().limit(limit)
   must(error)
   return data.map(rowToMovement)
 }
@@ -338,6 +379,19 @@ export async function adjustStock({ productId, type, quantity, reason, note, mem
 
   const before = await getProduct(productId)
   if (!before) throw new Error('Product not found')
+
+  if (opsLevel >= 3) {
+    const { data: outcome, error: reqError } = await supabase.rpc('request_adjustment', {
+      p_product_id: productId, p_delta: delta, p_reason: reason || 'adjustment', p_note: clean(note),
+    })
+    must(reqError)
+    const after = outcome === 'pending' ? before : await getProduct(productId)
+    return {
+      product: after,
+      pending: outcome === 'pending',
+      crossedBelowThreshold: before.quantity > before.lowStockThreshold && after.quantity <= after.lowStockThreshold,
+    }
+  }
 
   const { data, error } = await supabase.rpc('adjust_stock', {
     p_product_id: productId,
@@ -364,13 +418,13 @@ export async function listPurchaseOrders({ status = '' } = {}) {
   if (status) query = query.eq('status', status)
   const { data, error } = await query
   must(error)
-  return data.map(rowToPO)
+  return withPoCosts(data.map(rowToPO))
 }
 
 export async function getPurchaseOrder(id) {
   const { data, error } = await supabase.from('purchase_orders').select('*').eq('id', id).maybeSingle()
   must(error)
-  return data ? rowToPO(data) : undefined
+  return data ? (await withPoCosts([rowToPO(data)]))[0] : undefined
 }
 
 export async function createPurchaseOrder({ supplierId, items, note }) {
@@ -600,6 +654,11 @@ function rowToInvoice(row) {
     sgst: Number(row.sgst),
     igst: Number(row.igst),
     total: Number(row.total),
+    entityId: row.entity_id || '',
+    invoiceRef: row.invoice_ref || (row.invoice_number ? `INV-${row.invoice_number}` : ''),
+    source: row.source || '',
+    paymentStatus: row.payment_status || '',
+    packedAt: row.packed_at || null,
     courierName: row.courier_name || '',
     trackingNumber: row.tracking_number || '',
     note: row.note || '',
@@ -637,7 +696,7 @@ export async function listInvoices({ search = '', customerId = '', dateFrom = ''
       (i) =>
         i.customerName.toLowerCase().includes(q) ||
         i.customerPhone.includes(q) ||
-        (i.invoiceNumber && String(i.invoiceNumber).includes(q)),
+        i.invoiceRef.toLowerCase().includes(q),
     )
   }
   return items
@@ -674,7 +733,7 @@ function calcGstBreakup(items, customerState) {
 // quantity, unitPrice, gstRate}]. Either pass `customerId` (existing
 // customer) or `newCustomer` ({name, phone, address, state, gstin}).
 // Stock is NOT touched here — only confirmDirectOrder() deducts it.
-export async function createDirectOrder({ customerId, newCustomer, items, note, member }) {
+export async function createDirectOrder({ customerId, newCustomer, items, note, member, entityId, source }) {
   if (!items?.length) throw new Error('Add at least one product')
 
   let customer
@@ -706,6 +765,7 @@ export async function createDirectOrder({ customerId, newCustomer, items, note, 
       note: clean(note),
       created_by: member?.name || '',
       created_by_role: member?.role || '',
+      ...(opsLevel >= 3 ? { entity_id: entityId || null, source: clean(source) } : {}),
     })
     .select()
     .single()
@@ -721,7 +781,11 @@ export async function createDirectOrder({ customerId, newCustomer, items, note, 
     line_total: Number(it.quantity) * Number(it.unitPrice),
   }))
   const { error: itemsError } = await supabase.from('invoice_items').insert(itemRows)
-  must(itemsError)
+  if (itemsError) {
+    // never leave a half-saved order behind
+    await supabase.from('invoices').delete().eq('id', invoice.id)
+    must(itemsError)
+  }
 
   return rowToInvoice(invoice)
 }
@@ -755,6 +819,11 @@ export async function confirmDirectOrder(id, member) {
 }
 
 export async function updateShipment(id, { courierName, trackingNumber, status }) {
+  if (opsLevel >= 3) {
+    const { data, error } = await supabase.rpc('set_direct_status', { p_invoice_id: id, p_status: status })
+    must(error)
+    return rowToInvoice(data)
+  }
   const row = { updated_at: new Date().toISOString() }
   if (courierName !== undefined) row.courier_name = clean(courierName)
   if (trackingNumber !== undefined) row.tracking_number = clean(trackingNumber)
@@ -975,6 +1044,9 @@ function rowToShopifyOrder(row) {
     // below. This is the only payment signal Staff get: enough to know not
     // to ship, never how much money is involved.
     paymentHold: row.payment_hold,
+    paymentLabel: row.payment_label || '',
+    phoneKey: row.phone_key || '',
+    onHold: Boolean(row.on_hold),
     // null for Staff (masked by the view), a number for Admin.
     financialStatus: row.financial_status,
     currency: row.currency,
@@ -999,10 +1071,10 @@ function rowToShopifyOrderItem(row) {
 }
 
 export async function listShopifyOrders({ workflowStatus = '' } = {}) {
-  let query = supabase.from('shopify_orders_view').select('*').order('shopify_created_at', { ascending: false })
-  if (workflowStatus) query = query.eq('workflow_status', workflowStatus)
-  const { data, error } = await query
-  must(error)
+  const data = await allRows(() => {
+    const q = supabase.from('shopify_orders_view').select('*').order('shopify_created_at', { ascending: false }).order('id')
+    return workflowStatus ? q.eq('workflow_status', workflowStatus) : q
+  })
   return data.map(rowToShopifyOrder)
 }
 
@@ -1135,8 +1207,7 @@ export async function getShipment({ shopifyOrderId, invoiceId } = {}) {
 // getShipment() per order. Keeps the shopify_order_id/invoice_id foreign
 // keys alongside the usual rowToShipment fields so callers can join by hand.
 export async function listShipments() {
-  const { data, error } = await supabase.from('shipments').select('*')
-  must(error)
+  const data = await allRows(() => supabase.from('shipments').select('*').order('id'))
   return data.map((row) => ({ ...rowToShipment(row), shopifyOrderId: row.shopify_order_id, invoiceId: row.invoice_id }))
 }
 
@@ -1226,7 +1297,7 @@ function buildTrackingEntries(shopify, invoices, shipments) {
       channel: 'direct',
       href: `/direct-orders/${inv.id}`,
       bucket,
-      orderLabel: inv.kind === 'gst' ? `INV-${inv.invoiceNumber}` : 'Proforma',
+      orderLabel: inv.invoiceRef || 'Proforma',
       customerName: inv.customerName || 'No name',
       courierName: shipment?.courierName || '',
       trackingNumber: shipment?.trackingNumber || '',

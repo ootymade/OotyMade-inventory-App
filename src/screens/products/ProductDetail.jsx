@@ -4,9 +4,14 @@ import { QRCodeSVG } from 'qrcode.react'
 import { getProduct, getSupplier, listMovements, markProductCounted } from '../../db/storage.js'
 import { useRealtimeRefresh } from '../../db/useRealtimeRefresh.js'
 import { formatWeight, productWeightGrams } from '../../lib/weight.js'
+import { useTeamMember } from '../../context/TeamMemberContext.jsx'
+import { from, get } from '../../db/ops.js'
+import { useLoad } from '../../components/blocks.jsx'
+import { fmtDate, inr, num } from '../../lib/format.js'
 import { useToast } from '../../context/ToastContext.jsx'
 import { PageHeader, Card, Badge, Button, Spinner, EmptyState } from '../../components/ui.jsx'
 import { PlusIcon, MinusIcon, EditIcon, QrIcon, BoxIcon, TruckIcon } from '../../components/icons.jsx'
+import { fmtDateTime } from '../../lib/format.js'
 
 const REALTIME_TABLES = ['products', 'movements']
 
@@ -19,19 +24,13 @@ const REASON_LABEL = {
   pack_size_conversion: 'Pack size changed',
 }
 
-function formatDate(iso) {
-  return new Date(iso).toLocaleString(undefined, {
-    day: 'numeric',
-    month: 'short',
-    hour: '2-digit',
-    minute: '2-digit',
-  })
-}
-
 export default function ProductDetail() {
   const { id } = useParams()
   const navigate = useNavigate()
   const { push } = useToast()
+  const { member, can } = useTeamMember()
+  const ops = member.opsLevel >= 3
+  const batches = useLoad(['product-batches', id], () => get(from('stock_batches').select('*').eq('product_id', id).gt('quantity', 0).order('best_before', { nullsFirst: false })), { enabled: ops, tables: ['products'] })
   const [product, setProduct] = useState(null)
   const [supplier, setSupplier] = useState(null)
   const [movements, setMovements] = useState(null)
@@ -95,7 +94,7 @@ export default function ProductDetail() {
         title={product.name}
         back
         right={
-          <Link to={`/products/${id}/edit`}>
+          can('products.edit') && <Link to={`/products/${id}/edit`}>
             <Button variant="ghost" size="icon" aria-label="Edit">
               <EditIcon className="h-5 w-5" />
             </Button>
@@ -124,7 +123,7 @@ export default function ProductDetail() {
             )}
             {low && <Badge tone="danger">Below threshold ({product.lowStockThreshold})</Badge>}
             {!product.hasBeenCounted && (
-              <p className="mt-1 text-xs text-amber-600">
+              <p className="mt-1 text-xs text-warn-600">
                 No physical count yet — enter today's pack count via Stock In, reason "Adjustment (count correction)",
                 or if it's genuinely zero right now, use "Mark as counted" below instead.
               </p>
@@ -132,13 +131,13 @@ export default function ProductDetail() {
           </div>
         </Card>
 
-        {!product.hasBeenCounted && product.quantity === 0 && (
+        {can('stock.change') && !product.hasBeenCounted && product.quantity === 0 && (
           <Button variant="outline" className="w-full" onClick={markCounted} disabled={marking}>
             {marking ? <Spinner className="h-4 w-4" /> : 'Mark as counted (zero stock)'}
           </Button>
         )}
 
-        <div className="grid grid-cols-2 gap-3">
+        {can('stock.request') && <div className="grid grid-cols-2 gap-3">
           <Button
             variant="secondary"
             size="lg"
@@ -153,17 +152,21 @@ export default function ProductDetail() {
           >
             <MinusIcon className="h-5 w-5" /> Stock out
           </Button>
-        </div>
+        </div>}
 
         <Card className="space-y-2 text-sm">
           <div className="flex justify-between">
             <span className="text-slate-400">Category</span>
             <span className="font-medium text-slate-700">{product.category || '—'}</span>
           </div>
-          <div className="flex justify-between">
+          {(!ops || can('cost.view')) && <div className="flex justify-between">
             <span className="text-slate-400">Unit cost</span>
-            <span className="font-medium text-slate-700">₹{Number(product.unitCost || 0).toFixed(2)}</span>
-          </div>
+            <span className="font-medium text-slate-700">{inr(product.unitCost || 0, 2)}</span>
+          </div>}
+          {ops && <div className="flex justify-between">
+            <span className="text-slate-400">Shelf or bin</span>
+            <span className="font-medium text-slate-700">{product.location || '—'}</span>
+          </div>}
           <div className="flex justify-between">
             <span className="text-slate-400">Supplier</span>
             {supplier ? (
@@ -175,6 +178,8 @@ export default function ProductDetail() {
             )}
           </div>
         </Card>
+
+        {batches.data?.length > 0 && <Card className="!p-0 divide-y divide-slate-100"><p className="px-4 py-3 text-sm font-semibold">Batches, first to use on top</p>{batches.data.map((b) => <p key={b.id} className="flex justify-between px-4 py-3 text-sm"><span>{b.batch_no}{b.best_before && `, best before ${fmtDate(b.best_before)}`}</span><strong>{num(b.quantity)}</strong></p>)}</Card>}
 
         <Button variant="outline" className="w-full" onClick={() => setShowLabel(true)}>
           <QrIcon className="h-5 w-5" /> View / print QR label
@@ -196,7 +201,7 @@ export default function ProductDetail() {
                       {m.note && <span className="text-slate-400"> · {m.note}</span>}
                     </p>
                     <p className="text-xs text-slate-400">
-                      {formatDate(m.timestamp)} · {m.memberName || 'Unknown'}
+                      {fmtDateTime(m.timestamp)} · {m.memberName || 'Unknown'}
                     </p>
                   </div>
                   <span className={`shrink-0 font-bold ${m.quantity < 0 ? 'text-danger-600' : 'text-ok-600'}`}>

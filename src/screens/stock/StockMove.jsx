@@ -37,6 +37,8 @@ export default function StockMove() {
   const [quantity, setQuantity] = useState('')
   const [reason, setReason] = useState(REASONS.in[0].value)
   const [note, setNote] = useState('')
+  const ops = member.opsLevel >= 3
+  const noteNeeded = ops && ['adjustment', 'damaged'].includes(reason)
   const [saving, setSaving] = useState(false)
 
   useEffect(() => {
@@ -84,7 +86,7 @@ export default function StockMove() {
     }
     setSaving(true)
     try {
-      const { crossedBelowThreshold, product: updated } = await adjustStock({
+      const { crossedBelowThreshold, product: updated, pending } = await adjustStock({
         productId: product.id,
         type,
         quantity: qty,
@@ -92,9 +94,10 @@ export default function StockMove() {
         note,
         member,
       })
-      push(`${type === 'in' ? 'Added' : 'Removed'} ${qty} ${updated.unit} · ${product.name}`, { tone: 'success' })
+      if (pending) push('Sent for approval. Stock changes when it is approved.', { tone: 'warn', duration: 5000 })
+      else push(`${type === 'in' ? 'Added' : 'Removed'} ${qty} ${updated.unit} · ${product.name}`, { tone: 'success' })
       if (crossedBelowThreshold) {
-        push(`⚠ ${product.name} just dropped below its low-stock threshold`, { tone: 'warn', duration: 5000 })
+        push(`${product.name} just dropped below its low-stock threshold`, { tone: 'warn', duration: 5000 })
       }
       navigate(`/products/${product.id}`)
     } catch (err) {
@@ -178,7 +181,8 @@ export default function StockMove() {
           <Field label="Quantity">
             <Input
               type="number"
-              min="1"
+              min="0"
+              step="any"
               inputMode="decimal"
               value={quantity}
               onChange={(e) => setQuantity(e.target.value)}
@@ -197,8 +201,8 @@ export default function StockMove() {
             </Select>
           </Field>
 
-          <Field label="Note (optional)">
-            <Textarea rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add details..." disabled={!product} />
+          <Field label={noteNeeded ? 'Why (needed)' : 'Note (optional)'}>
+            <Textarea rows={2} required={noteNeeded} value={note} onChange={(e) => setNote(e.target.value)} placeholder="Add details..." disabled={!product} />
           </Field>
 
           <Button type="submit" size="lg" className="w-full" disabled={!product || saving}>

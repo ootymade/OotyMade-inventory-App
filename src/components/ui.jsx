@@ -1,3 +1,4 @@
+import { useEffect } from 'react'
 import { AlertIcon, ChevronLeftIcon, SearchIcon } from './icons.jsx'
 import { useNavigate } from 'react-router-dom'
 import { useTeamMember } from '../context/TeamMemberContext.jsx'
@@ -10,18 +11,18 @@ export function Button({
   ...props
 }) {
   const base =
-    'tap inline-flex items-center justify-center gap-2 rounded-full font-bold transition active:scale-[0.96] disabled:opacity-40 disabled:active:scale-100'
+    'tap inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:opacity-50'
   const sizes = {
     md: 'px-5 text-base',
     lg: 'px-6 text-base',
-    sm: 'px-4 text-sm min-h-10',
+    sm: 'px-4 text-sm',
     icon: 'p-0',
   }
   const variants = {
-    primary: 'bg-brand-600 text-white shadow-sm hover:bg-brand-700',
+    primary: 'bg-brand-600 text-white hover:bg-brand-700',
     secondary: 'bg-slate-100 text-slate-800 hover:bg-slate-200',
     danger: 'bg-danger-600 text-white hover:bg-danger-700',
-    ghost: 'bg-transparent text-brand-700 rounded-xl px-3',
+    ghost: 'bg-transparent text-brand-700 px-3 hover:bg-brand-50',
     outline: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
   }
   return <As className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} {...props} />
@@ -30,7 +31,7 @@ export function Button({
 export function Card({ className = '', ...props }) {
   return (
     <div
-      className={`rounded-[var(--radius-lg)] bg-white p-4 shadow-[0_2px_8px_rgba(28,25,23,0.07)] ${className}`}
+      className={`rounded-lg border border-slate-200 bg-white p-4 ${className}`}
       {...props}
     />
   )
@@ -42,7 +43,7 @@ export function Field({ label, hint, error, children }) {
       {label && <span className="mb-1.5 block text-sm font-semibold text-slate-700">{label}</span>}
       {children}
       {hint && !error && <span className="mt-1 block text-xs text-slate-400">{hint}</span>}
-      {error && <span className="mt-1 block text-xs text-danger-600">{error}</span>}
+      {error && <span role="alert" className="mt-1 block text-sm text-danger-700">{error}</span>}
     </label>
   )
 }
@@ -50,7 +51,7 @@ export function Field({ label, hint, error, children }) {
 export function Input({ className = '', ...props }) {
   return (
     <input
-      className={`tap w-full rounded-[var(--radius-md)] border-none bg-slate-100 px-4 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-brand-100 ${className}`}
+      className={`tap w-full rounded-[var(--radius-md)] border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
       {...props}
     />
   )
@@ -59,7 +60,7 @@ export function Input({ className = '', ...props }) {
 export function Select({ className = '', children, ...props }) {
   return (
     <select
-      className={`tap w-full rounded-[var(--radius-md)] border-none bg-slate-100 px-4 text-base text-slate-900 outline-none focus:bg-white focus:ring-2 focus:ring-brand-100 ${className}`}
+      className={`tap w-full rounded-[var(--radius-md)] border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
       {...props}
     >
       {children}
@@ -70,7 +71,7 @@ export function Select({ className = '', children, ...props }) {
 export function Textarea({ className = '', ...props }) {
   return (
     <textarea
-      className={`w-full rounded-[var(--radius-md)] border-none bg-slate-100 px-4 py-3 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-brand-100 ${className}`}
+      className={`w-full rounded-[var(--radius-md)] border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
       {...props}
     />
   )
@@ -82,21 +83,23 @@ export function Textarea({ className = '', ...props }) {
 export function Badge({ tone = 'slate', dot = false, children, className = '' }) {
   const tones = {
     slate: 'border-slate-200 text-slate-600 bg-white',
-    brand: 'border-brand-100 text-brand-700 bg-white',
+    brand: 'border-brand-100 text-brand-700 bg-brand-50',
+    info: 'border-info-50 text-info-700 bg-info-50',
     danger: 'border-danger-50 text-danger-700 bg-danger-50',
-    warn: 'border-warn-50 text-warn-700 bg-white',
-    ok: 'border-ok-50 text-ok-700 bg-white',
+    warn: 'border-warn-50 text-warn-700 bg-warn-50',
+    ok: 'border-ok-50 text-ok-700 bg-ok-50',
   }
   const dotTones = {
     slate: 'bg-slate-400',
     brand: 'bg-brand-500',
+    info: 'bg-info-700',
     danger: 'bg-danger-600',
     warn: 'bg-warn-600',
     ok: 'bg-ok-600',
   }
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1 text-[13px] font-bold ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[13px] font-semibold ${tones[tone]} ${className}`}
     >
       {dot && <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${dotTones[tone]}`} />}
       {children}
@@ -123,19 +126,19 @@ export function StatusBadge({ kind, value, className = '' }) {
 export function PageHeader({ title, subtitle, back, right }) {
   const navigate = useNavigate()
   return (
-    <div className="safe-top sticky top-0 z-20 border-b border-slate-100 bg-white/90 px-4 pb-3 pt-4 backdrop-blur">
+    <div className="px-4 pb-2 pt-4 print:hidden">
       <div className="flex items-center gap-2">
         {back && (
           <button
             onClick={() => navigate(-1)}
-            className="tap -ml-2 flex items-center justify-center rounded-full text-slate-500 hover:bg-slate-100"
+            className="tap -ml-2 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200"
             aria-label="Back"
           >
             <ChevronLeftIcon className="h-6 w-6" />
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="truncate text-lg font-bold text-slate-900">{title}</h1>
+          <h1 className="font-display text-2xl font-semibold leading-tight text-brand-600">{title}</h1>
           {subtitle && <p className="truncate text-sm text-slate-500">{subtitle}</p>}
         </div>
         {right}
@@ -152,7 +155,7 @@ export function EmptyState({ icon, title, subtitle, action }) {
     <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
       {icon && <div className="mb-3 text-slate-300">{icon}</div>}
       <p className="font-semibold text-slate-700">{title}</p>
-      {subtitle && <p className="mt-1 text-sm text-slate-400">{subtitle}</p>}
+      {subtitle && <p className="mt-1 max-w-md text-sm text-slate-400">{subtitle}</p>}
       {action && <div className="mt-4">{action}</div>}
     </div>
   )
@@ -218,8 +221,8 @@ export function SegmentedControl({ options, value, onChange, className = '' }) {
           role="tab"
           aria-selected={value === opt.value}
           onClick={() => onChange(opt.value)}
-          className={`tap shrink-0 rounded-full px-4 text-sm font-bold transition ${
-            value === opt.value ? 'bg-slate-900 text-white' : 'bg-slate-100 text-slate-500'
+          className={`tap shrink-0 rounded-lg border px-4 text-sm font-semibold ${
+            value === opt.value ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600'
           }`}
         >
           {opt.label}
@@ -237,22 +240,26 @@ export function SearchBox({ className = '', ...props }) {
       <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
       <input
         type="search"
-        className="tap w-full rounded-[var(--radius-md)] border-none bg-slate-100 py-0 pl-11 pr-4 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:bg-white focus:ring-2 focus:ring-brand-100"
+        className="tap w-full rounded-[var(--radius-md)] border border-slate-300 bg-white py-0 pl-11 pr-4 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
         {...props}
       />
     </div>
   )
 }
 
-// A bottom sheet modal. Not wired into any real screen yet — new, shown
-// only in the component gallery per Stage 2a's scope — but ready for 2b+
-// to use for things like filter pickers or confirmations.
+// A bottom sheet on phones, a centred dialog on larger screens.
 export function Sheet({ open, onClose, title, children }) {
+  useEffect(() => {
+    if (!open) return undefined
+    const onKey = (e) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
   if (!open) return null
   return (
-    <div className="fixed inset-0 z-50 flex items-end justify-center">
+    <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
       <button aria-label="Close" onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
-      <div className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-[var(--radius-lg)] bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] shadow-[0_-4px_24px_rgba(28,25,23,0.16)]">
+      <div className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-[var(--radius-lg)] bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:rounded-lg">
         <div className="mx-auto mb-4 h-1.5 w-10 shrink-0 rounded-full bg-slate-200" />
         {title && <h2 className="mb-3 text-lg font-bold text-slate-900">{title}</h2>}
         {children}
@@ -270,10 +277,23 @@ export function Sheet({ open, onClose, title, children }) {
 const STATUS_META = {
   shopify: {
     new: { label: 'New', tone: 'slate' },
-    packing: { label: 'Packing', tone: 'brand' },
+    packing: { label: 'Ready to pack', tone: 'brand' },
     packed: { label: 'Packed', tone: 'warn' },
-    shipped: { label: 'Dispatched', tone: 'brand' },
+    shipped: { label: 'Dispatched', tone: 'info' },
     delivered: { label: 'Delivered', tone: 'ok' },
+  },
+  order: {
+    New: { tone: 'slate' },
+    'Payment pending': { tone: 'warn' },
+    'Ready to pack': { tone: 'brand' },
+    Packed: { tone: 'brand' },
+    Dispatched: { tone: 'info' },
+    'In transit': { tone: 'info' },
+    Delivered: { tone: 'ok' },
+    'On hold': { tone: 'warn' },
+    Cancelled: { tone: 'danger' },
+    'Return received': { tone: 'warn' },
+    Closed: { tone: 'slate' },
   },
   direct: {
     draft: { label: 'Draft', tone: 'slate' },
@@ -291,5 +311,5 @@ const STATUS_META = {
 }
 
 export function getStatusMeta(kind, value) {
-  return STATUS_META[kind]?.[value] || { label: value, tone: 'slate' }
+  return { label: value, tone: 'slate', ...STATUS_META[kind]?.[value] }
 }
