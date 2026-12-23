@@ -1,3 +1,6 @@
+-- SUPERSEDED by phase0_block1_cleanup.sql, which removes the same rows and
+-- keeps a backup of them. Do not run this file.
+--
 -- Run this in the Supabase SQL Editor. The execute_sql tool timed out on
 -- these DELETEs (same pattern as other DML/DDL this session, even for a
 -- single row), so per instruction this is written to a file instead of

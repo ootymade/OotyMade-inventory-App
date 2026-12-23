@@ -14,12 +14,15 @@
 -- Expected today: the 6 real team members as "keeps access" and the
 -- shared team@ account as "WILL LOSE ACCESS" (it is being retired).
 -- Anything else under "WILL LOSE ACCESS" — stop and check it first.
+-- Also stop if the report ends with "STOP: n team member(s) ... NEVER
+-- signed in": those people may be working through the shared login.
 do $$
 declare
   r record;
   v_out text := '';
   v_keep int := 0;
   v_lose int := 0;
+  v_never int := 0;
 begin
   for r in
     select u.email,
@@ -33,6 +36,7 @@ begin
   loop
     if r.is_member then
       v_keep := v_keep + 1;
+      if r.last_sign_in_at is null then v_never := v_never + 1; end if;
       v_out := v_out || format(E'\n  keeps access      | %-35s | %-5s | last sign-in: %s',
         coalesce(r.email, '(no email)'), r.access_level,
         coalesce(to_char(r.last_sign_in_at at time zone 'Asia/Kolkata', 'YYYY-MM-DD HH24:MI "IST"'), 'never'));
@@ -46,6 +50,9 @@ begin
 
   -- A team_members row can't exist without its auth user (FK), so there is
   -- no "orphan member" case to report.
-  raise exception E'ACCESS-CONTROL PRE-CHECK (read-only, nothing was changed)\n% account(s) keep access, % account(s) WILL LOSE ACCESS when block 1 is applied.\n%\n\nIf the "WILL LOSE ACCESS" list is only the accounts you meant to retire, continue with block 1.',
-    v_keep, v_lose, v_out;
+  raise exception E'ACCESS-CONTROL PRE-CHECK (read-only, nothing was changed)\n% account(s) keep access, % account(s) WILL LOSE ACCESS when block 1 is applied.\n%\n\n%\n\nIf the "WILL LOSE ACCESS" list is only the accounts you meant to retire, continue with block 1.',
+    v_keep, v_lose, v_out,
+    case when v_never > 0
+      then format('STOP: %s team member(s) above have NEVER signed in with their own account. If they work through the shared login today, block 1 stops their work. Get each of them signed in first.', v_never)
+      else 'OK: every team member has signed in with their own account at least once.' end;
 end $$;

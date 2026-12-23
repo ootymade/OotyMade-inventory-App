@@ -115,6 +115,11 @@ table.
 
 ## Applying the access-control pack and Team Board (paste checklist)
 
+> **Do not start this yet if anyone still works through the shared login.** Step 2
+> below cuts that login off. First get every member signed in with their own
+> account. The full order, including CSV exports and test-data cleanup, is in
+> [docs/PHASE0_RUNBOOK.md](docs/PHASE0_RUNBOOK.md).
+
 Nothing here is applied automatically — every file in `supabase/manual-sql/` is
 pasted by hand into the Supabase **SQL Editor** (one file per tab, then Run).
 Do the steps in this order and stop at the first one that does not show what
