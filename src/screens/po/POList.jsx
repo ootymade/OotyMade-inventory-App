@@ -53,7 +53,7 @@ export default function POList() {
         }
       />
 
-      <div className="px-4 pt-3 pb-1">
+      <div className="px-5 pt-3 pb-1">
         <SegmentedControl
           options={TABS}
           value={status}
@@ -61,7 +61,7 @@ export default function POList() {
         />
       </div>
 
-      <div className="px-4 pt-2 pb-4">
+      <div className="px-5 pt-2 pb-4">
         {orders === null ? (
           <div className="space-y-2 pt-2">
             {[0, 1, 2].map((i) => (

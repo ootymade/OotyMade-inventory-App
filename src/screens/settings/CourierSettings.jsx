@@ -66,7 +66,7 @@ export default function CourierSettings() {
   }
 
   return (
-    <div className="space-y-4 px-4 pb-8 pt-4">
+    <div className="space-y-4 px-5 pb-8 pt-4">
       <PageHeader title="Couriers" back />
 
       <AdminOnly fallback={<EmptyState title="Admins only" subtitle="Ask an admin to manage the courier list" />}>

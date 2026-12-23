@@ -29,7 +29,7 @@ export default function OrdersHub() {
   return (
     <div>
       <PageHeader title="Orders" />
-      <div className="px-4 pt-3">
+      <div className="px-5 pt-3">
         <SegmentedControl options={CHANNELS} value={channel} onChange={setChannelAndParam} />
       </div>
       {channel === 'shopify' ? <ShopifyOrderList embedded /> : <DirectOrderList embedded />}

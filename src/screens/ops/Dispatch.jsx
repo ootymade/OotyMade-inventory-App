@@ -32,7 +32,7 @@ export function Dispatch() {
         const couriers = [...new Set(ready.map((p) => p.courier_name))]
         const openM = manifests.filter((m) => m.status === 'open')
         return (
-          <div className="space-y-6 px-4 py-2">
+          <div className="space-y-6 px-5 py-2">
             {openM.length > 0 && <Section title="Open manifests"><Card className="!p-0 divide-y divide-slate-100">{openM.map((m) => <Link key={m.id} to={`/dispatch/${m.id}`} className="tap flex items-center justify-between px-4 py-3 text-sm hover:bg-brand-50"><span className="font-semibold">{m.courier_name}</span><span>{m.manifest_items.filter((i) => i.scanned_at).length} of {m.manifest_items.length} scanned</span></Link>)}</Card></Section>}
             <Section title="Ready for handover">
               {couriers.length ? <div className="grid gap-3 sm:grid-cols-2">{couriers.map((c) => { const n = ready.filter((p) => p.courier_name === c).length; return <Card key={c} className="flex items-center justify-between gap-3"><span><span className="block font-semibold text-slate-900">{c}</span><span className="text-sm text-slate-600">{n} parcel{n === 1 ? '' : 's'}</span></span><Button disabled={create.isPending} onClick={() => create.mutate(c)}>Make manifest</Button></Card> })}</div> : <EmptyState title="Nothing ready" subtitle="Packed parcels with a tracking number appear here." />}
@@ -74,7 +74,7 @@ export function ManifestDetail() {
       return (
         <div>
           <div className="no-print"><PageHeader back title={`${m.courier_name} manifest`} subtitle={`${fmtDate(m.manifest_date)} · ${done.length} of ${items.length} scanned`} right={<Button size="sm" variant="outline" onClick={() => window.print()}>Print</Button>} /></div>
-          <div className="no-print space-y-4 px-4 py-2">
+          <div className="no-print space-y-4 px-5 py-2">
             {m.status === 'open' && <CodeScanner onCode={onCode} label="Scan each parcel" />}
             {last && <p role="status" className={`rounded-lg px-4 py-3 text-base font-semibold ${last.ok ? 'bg-ok-50 text-ok-700' : 'bg-danger-50 text-danger-700'}`}>{last.text}</p>}
             {m.status === 'closed' && <InlineNotice title={`Closed by ${m.closed_by_name}, ${fmtDateTime(m.closed_at)}`} />}

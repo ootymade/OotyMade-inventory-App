@@ -79,7 +79,7 @@ export default function POForm() {
     <div>
       <PageHeader title="New purchase order" back />
 
-      <form onSubmit={submit} className="space-y-4 px-4 py-4">
+      <form onSubmit={submit} className="space-y-4 px-5 py-4">
         <Field label="Supplier">
           <Select
             value={supplierId}

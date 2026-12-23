@@ -102,7 +102,7 @@ export default function ProductDetail() {
         }
       />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-5 pt-4">
         <Card className="flex items-center gap-4">
           <div className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-slate-100">
             {product.photo ? (

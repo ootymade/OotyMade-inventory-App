@@ -31,3 +31,9 @@ export function ago(v) {
   if (h < 48) return `${h} hour${h === 1 ? '' : 's'} ago`
   return `${Math.floor(h / 24)} days ago`
 }
+
+export const todayLong = () => `${part(new Date(), { weekday: 'long' })}, ${part(new Date(), { day: 'numeric' })} ${part(new Date(), { month: 'short' }).slice(0, 3)}`
+export function greeting() {
+  const h = Number(part(new Date(), { hour: 'numeric', hour12: false }))
+  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
+}

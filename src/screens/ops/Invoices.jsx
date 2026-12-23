@@ -45,7 +45,7 @@ export default function Invoices() {
     <div>
       <PageHeader title="Invoices" right={<Button as={Link} to="/direct-orders/new" size="sm">New order</Button>} />
       <Loaded query={entities}>{() => (
-        <div className="space-y-5 px-4 py-2">
+        <div className="space-y-5 px-5 py-2">
           <div className="grid gap-3 sm:grid-cols-2"><Field label="Company"><Select value={entity} onChange={(e) => setPicked(e.target.value)}>{list.map((e) => <option key={e.id} value={e.id}>{e.legal_name}</option>)}</Select></Field><Field label="Month"><Input type="month" value={month} onChange={(e) => setMonth(e.target.value)} /></Field></div>
           <Loaded query={query}>{(d) => {
             const live = d.invoices.filter((i) => i.status !== 'cancelled')

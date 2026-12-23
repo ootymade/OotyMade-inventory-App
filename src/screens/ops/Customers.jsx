@@ -23,7 +23,7 @@ export function CustomerList() {
   return (
     <div>
       <PageHeader title="Customers" subtitle={all ? undefined : 'Customers assigned to you'} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <SearchBox aria-label="Search customers" placeholder="Name, phone or tag" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="flex flex-wrap gap-2">{TAGS.map((t) => <Button key={t} size="sm" variant={q === t ? 'primary' : 'outline'} onClick={() => { const v = q === t ? '' : t; setText(v); search(v) }}>{t}</Button>)}</div>
         <Loaded query={query} empty={{ title: 'No customers here', subtitle: all ? 'Customers appear from their first order with a phone number.' : 'A manager can assign customers and follow-ups to you.' }}>{(rows) => (
@@ -69,7 +69,7 @@ export function CustomerDetail() {
       return (
         <div>
           <PageHeader back title={name} subtitle={phone} />
-          <div className="space-y-6 px-4 py-2">
+          <div className="space-y-6 px-5 py-2">
             <div className="flex flex-wrap gap-2">
               <Button size="sm" onClick={() => setSheet('wa')}>WhatsApp</Button>
               <Button as="a" href={`tel:+91${phone}`} size="sm" variant="outline">Call</Button>

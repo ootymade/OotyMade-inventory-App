@@ -56,7 +56,7 @@ export default function DataSync() {
       <PageHeader title="Export & bulk import" back />
 
       <AdminOnly fallback={<EmptyState title="Admins only" subtitle="Ask an admin for a data export or bulk import" />}>
-      <div className="space-y-4 px-4 py-4">
+      <div className="space-y-4 px-5 py-4">
         <Card className="space-y-3">
           <div>
             <p className="text-sm font-semibold text-slate-700">Export data</p>

@@ -26,7 +26,7 @@ export function UsersScreen() {
   return (
     <div>
       <PageHeader title="Users" right={<Button size="sm" onClick={() => setAdding({ name: '', title: '', login: '', accessRole: 'operations' })}>Add person</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <Loaded query={query}>{(rows) => rows.map((m) => {
           const locked = m.id === member.id || (m.access_role === 'owner' && !owner)
           return (
@@ -75,7 +75,7 @@ export function AuditLog() {
   return (
     <div>
       <PageHeader back title="Audit log" subtitle="Cannot be edited by anyone in the app" right={<Button size="sm" variant="outline" onClick={exportAll} disabled={!query.data?.length}>Export</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <Select aria-label="Show" value={q} onChange={(e) => { setQ(e.target.value); setPages(1) }}><option value="">Everything</option><option value="user">People and roles</option><option value="password">Password changes</option><option value="reset_link">Reset links</option><option value="order">Orders</option><option value="movements">Stock</option><option value="products">Products</option><option value="invoices">Invoices</option><option value="approval">Approvals</option><option value="data">Exports</option><option value="settings">Settings</option></Select>
         <Loaded query={query} empty={{ title: 'Nothing recorded yet' }}>{(rows) => <><Card className="!p-0 divide-y divide-slate-100">{rows.map((r) => <div key={r.id} className="px-4 py-3 text-sm"><p><strong>{r.actor_name}</strong> {ACTIONS[r.action] || plainAction(r.action)}{r.entity === 'team_members' && ` (${members.data?.find((m) => m.id === r.entity_id)?.name || ''})`}</p><p className="break-words text-xs text-slate-600">{Object.entries(r.detail).filter(([k, v]) => v !== null && v !== '' && k !== 'id' && !/_id$|_at$|^timestamp$|_by$/.test(k)).slice(0, 8).map(([k, v]) => `${k.replace(/_/g, ' ')}: ${short(v)}`).join(', ')}</p><p className="text-xs text-slate-500">{fmtDateTime(r.at)}</p></div>)}</Card>{rows.length === pages * 100 && <Button variant="outline" className="w-full" onClick={() => setPages(pages + 1)}>Show more</Button>}</>}</Loaded>
       </div>
@@ -100,7 +100,7 @@ export function Rules() {
   return (
     <div>
       <PageHeader back title="Rules and automation" />
-      <Loaded query={query}>{(s) => <div className="space-y-6 px-4 py-2">
+      <Loaded query={query}>{(s) => <div className="space-y-6 px-5 py-2">
         <Section title="Limits"><Card><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(f) }}>
           {RULES.map(([k, label, type]) => type === 'bool' ? <label key={k} className="tap flex items-center gap-3 text-sm font-medium"><input type="checkbox" className="h-5 w-5 accent-brand-600" checked={f[k] ?? s[k]} onChange={(e) => setF({ ...f, [k]: e.target.checked })} />{label}</label> : <Field key={k} label={label}><Input type="number" required min="0" className="!w-32" value={f[k] ?? s[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}
           {member.accessRole === 'owner' && <label className="tap flex items-center gap-3 text-sm font-medium"><input type="checkbox" className="h-5 w-5 accent-brand-600" checked={f.admins_see_cost ?? s.admins_see_cost} onChange={(e) => setF({ ...f, admins_see_cost: e.target.checked })} />Admins can see cost and margin</label>}
@@ -125,7 +125,7 @@ export function Companies() {
   return (
     <div>
       <PageHeader back title="Companies" subtitle="Each has its own GSTIN and invoice series" right={<Button size="sm" onClick={() => setF({ legal_name: '', gstin: '', address: '', invoice_prefix: '', active: true })}>Add</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <Loaded query={query}>{(rows) => rows.map((e) => <Card key={e.id} className="flex items-start justify-between gap-3 text-sm"><div><p className="font-semibold">{e.legal_name} {!e.active && <Badge>Not in use</Badge>}</p><p>{e.gstin || <span className="text-danger-700">GSTIN missing</span>}</p><p className="text-slate-600">{e.address}</p><p>{e.invoice_prefix ? `Invoices like ${e.invoice_prefix}/26-27/001` : <span className="font-semibold text-danger-700">Set an invoice prefix before confirming orders</span>}</p></div><Button size="sm" variant="outline" onClick={() => setF(e)}>Edit</Button></Card>)}</Loaded>
       </div>
       <Sheet open={Boolean(f)} onClose={() => setF(null)} title="Company">{f && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(f) }}>
@@ -148,7 +148,7 @@ export function Documents() {
   return (
     <div>
       <PageHeader back title="Licences and certificates" right={<Button size="sm" onClick={() => setF({ name: '', number: '', expires_on: '', note: '' })}>Add</Button>} />
-      <div className="space-y-3 px-4 py-2"><Loaded query={query} empty={{ title: 'Nothing here yet', subtitle: 'Add FSSAI, GST, trademark and other papers to be reminded before they expire.' }}>{(rows) => rows.map((d) => <Card key={d.id} className="flex items-start justify-between gap-3 text-sm"><div><p className="font-semibold">{d.name}</p><p>{d.number}</p>{d.expires_on && <p className={d.expires_on <= soon ? 'font-semibold text-danger-700' : 'text-slate-600'}>{d.expires_on < today ? 'Expired' : 'Expires'} {fmtDate(d.expires_on)}</p>}{d.note && <p className="text-slate-600">{d.note}</p>}</div><Button size="sm" variant="outline" onClick={() => setF({ ...d, expires_on: d.expires_on || '' })}>Edit</Button></Card>)}</Loaded></div>
+      <div className="space-y-3 px-5 py-2"><Loaded query={query} empty={{ title: 'Nothing here yet', subtitle: 'Add FSSAI, GST, trademark and other papers to be reminded before they expire.' }}>{(rows) => rows.map((d) => <Card key={d.id} className="flex items-start justify-between gap-3 text-sm"><div><p className="font-semibold">{d.name}</p><p>{d.number}</p>{d.expires_on && <p className={d.expires_on <= soon ? 'font-semibold text-danger-700' : 'text-slate-600'}>{d.expires_on < today ? 'Expired' : 'Expires'} {fmtDate(d.expires_on)}</p>}{d.note && <p className="text-slate-600">{d.note}</p>}</div><Button size="sm" variant="outline" onClick={() => setF({ ...d, expires_on: d.expires_on || '' })}>Edit</Button></Card>)}</Loaded></div>
       <Sheet open={Boolean(f)} onClose={() => setF(null)} title="Licence or certificate">{f && <form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(f) }}>{[['name', 'Name', 'text', true], ['number', 'Number', 'text'], ['expires_on', 'Expires on', 'date'], ['note', 'Note', 'text']].map(([k, l, t, req]) => <Field key={k} label={l}><Input type={t} required={req} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} /></Field>)}<div className="flex gap-2"><Button type="submit" disabled={save.isPending}>Save</Button>{f.id && <Button type="button" variant="danger" onClick={() => { if (window.confirm(`Delete ${f.name}?`)) del.mutate(f.id) }}>Delete</Button>}</div></form>}</Sheet>
     </div>
   )
@@ -167,7 +167,7 @@ export function SyncHealth() {
   return (
     <div>
       <PageHeader back title="Sync health" right={<Button as={Link} to="/shopify-orders" size="sm" variant="outline">Sync now</Button>} />
-      <Loaded query={query}>{(d) => <div className="space-y-6 px-4 py-2">
+      <Loaded query={query}>{(d) => <div className="space-y-6 px-5 py-2">
         <div className="grid grid-cols-2 gap-3"><Stat label="Last order received from Shopify" value={d.last ? ago(d.last.synced_at) : 'Never'} sub={d.last && `${d.last.order_number}, ${fmtDateTime(d.last.synced_at)}`} /><Stat label="Order lines not linked to stock" value={num(d.unmapped)} tone={d.unmapped ? 'warn' : undefined} sub={<Link className={TextLink} to="/shopify-sku-mapping">Link SKUs</Link>} /></div>
         {d.runs.length > 0 && <Section title="Recent failures"><Card className="!p-0 divide-y divide-slate-100">{d.runs.map((r) => <p key={r.id} className="px-4 py-3 text-sm">{fmtDateTime(r.at)}: {r.job}, {r.error}</p>)}</Card></Section>}
         <Section title="Payments not captured, last 30 days">{d.uncaptured.length ? <><p className="mb-2 text-sm text-slate-600">Capture these in Shopify before the authorisation runs out.</p><Card className="!p-0 divide-y divide-slate-100">{d.uncaptured.map((o) => <Link key={o.id} to={`/shopify-orders/${o.id}`} className="tap flex items-center justify-between px-4 py-3 text-sm hover:bg-brand-50"><span><strong>{o.label}</strong> {o.customer_name}</span><span>{fmtDate(o.created_at)}</span></Link>)}</Card></> : <p className="text-sm text-slate-600">None.</p>}</Section>

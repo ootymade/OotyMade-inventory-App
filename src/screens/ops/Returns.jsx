@@ -24,7 +24,7 @@ export function Returns() {
   return (
     <div>
       <PageHeader title="Returns" right={<Button as={Link} to="/returns/new" size="sm">Open a return</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <SegmentedControl options={TABS} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} />
         <Loaded query={query} empty={{ title: 'No returns here', subtitle: 'When a parcel comes back, open a return and scan it.' }}>{(rows) => rows.map((r) => <Link key={r.id} to={`/returns/${r.id}`} className="block"><Card><div className="flex items-start justify-between gap-2"><span className="font-semibold text-slate-900">{r.order_label}{r.kind === 'rto' && ' (RTO)'}</span><ReturnBadge s={r.status} /></div><p className="text-sm text-slate-700">{[r.channel, r.customer_name, r.reason].filter(Boolean).join(' · ')}</p><p className="text-xs text-slate-500">Opened {fmtDate(r.created_at)}{r.credit_status === 'requested' && ' · credit note waiting for approval'}</p></Card></Link>)}</Loaded>
       </div>
@@ -63,7 +63,7 @@ export function ReturnNew() {
   return (
     <div>
       <PageHeader back title="Open a return" />
-      <div className="space-y-4 px-4 py-2">
+      <div className="space-y-4 px-5 py-2">
         {!order && !other && <>
           <CodeScanner onCode={find} label="Order number, AWB or name" />
           {found.length > 0 && <Card className="!p-0 divide-y divide-slate-100">{found.map((o) => <button key={o.id} type="button" onClick={() => setOrder(o)} className="tap flex w-full items-center justify-between px-4 py-3 text-left text-sm hover:bg-brand-50"><span><span className="block font-semibold">{o.label}</span>{o.customer_name}</span><span className="text-slate-600">{fmtDate(o.created_at)}</span></button>)}</Card>}
@@ -123,7 +123,7 @@ export function ReturnDetail() {
       return (
         <div>
           <PageHeader back title={`Return ${r.order_label}`} subtitle={`${r.channel}${r.kind === 'rto' ? ' · RTO' : ''}`} right={<ReturnBadge s={r.status} />} />
-          <div className="space-y-5 px-4 py-2">
+          <div className="space-y-5 px-5 py-2">
             <Card className="space-y-1 text-sm"><p><strong>{r.reason}</strong></p>{r.note && <p>{r.note}</p>}<p className="text-slate-600">{[r.customer_name, r.courier_name].filter(Boolean).join(' · ')}</p><p className="text-xs text-slate-500">Opened by {r.created_by_name}, {fmtDateTime(r.created_at)}{r.received_at && `. Received ${fmtDateTime(r.received_at)}`}</p>{to && <Link to={to} className={TextLink}>View order</Link>}</Card>
             {r.status === 'reported' && <Button size="lg" className="w-full" onClick={() => receive.mutate()} disabled={receive.isPending}>The parcel has arrived</Button>}
             {waiting && <InlineNotice title="Waiting for approval">Stock changes only after a manager, admin or owner approves this inspection.</InlineNotice>}

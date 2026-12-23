@@ -83,7 +83,7 @@ export default function SupplierForm() {
         }
       />
 
-      <form onSubmit={submit} className="space-y-4 px-4 py-4">
+      <form onSubmit={submit} className="space-y-4 px-5 py-4">
         <Field label="Supplier name" error={errors.name}>
           <Input value={form.name} onChange={set('name')} placeholder="e.g. Nilgiris Wholesale" />
         </Field>

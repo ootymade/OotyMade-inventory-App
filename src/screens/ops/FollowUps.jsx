@@ -31,7 +31,7 @@ export function FollowUps() {
   return (
     <div>
       <PageHeader title={member.accessRole === 'sales' ? 'My tasks' : 'Follow-ups'} right={<Button size="sm" onClick={() => setForm({})}>New</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <SegmentedControl options={TABS} value={tab} onChange={(v) => setParams({ tab: v }, { replace: true })} />
         <Loaded query={query} empty={{ title: tab === 'due' ? 'Nothing due today' : 'Nothing here', subtitle: 'Add a follow-up from an order, a customer, or the New button.' }}>{(rows) => rows.map((t) => (
           <Card key={t.id} className="space-y-3">
@@ -74,7 +74,7 @@ export function Templates() {
   return (
     <div>
       <PageHeader back title="WhatsApp templates" right={<Button size="sm" onClick={() => setEdit({ name: '', body: '', active: true })}>New</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <p className="text-sm text-slate-600">These words are filled in for you: {'{name} {order} {courier} {awb} {link}'}</p>
         {edit && <Card><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); save.mutate(edit) }}>
           <Field label="Name"><Input required value={edit.name} onChange={(e) => setEdit({ ...edit, name: e.target.value })} /></Field>

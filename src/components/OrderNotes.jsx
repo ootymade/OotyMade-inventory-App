@@ -135,7 +135,7 @@ export default function OrderNotes({ shopifyOrderId, invoiceId }) {
       ) : (
         <div className="space-y-2">
           {notes.map((n) => (
-            <div key={n.id} className={`rounded-lg p-2 text-sm ${n.hiddenAt ? 'bg-slate-100 ring-1 ring-slate-200' : 'bg-slate-50'}`}>
+            <div key={n.id} className={`rounded-lg p-2 text-sm ${n.hiddenAt ? 'border border-slate-200 bg-slate-100' : 'bg-slate-50'}`}>
               {n.hiddenAt && (
                 <Badge tone="slate" className="mb-1">
                   Hidden{n.hiddenReason ? `: ${n.hiddenReason}` : ''}

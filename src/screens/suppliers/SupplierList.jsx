@@ -32,11 +32,11 @@ export default function SupplierList() {
         }
       />
 
-      <div className="px-4 pt-3">
+      <div className="px-5 pt-3">
         <SearchBox value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search suppliers" />
       </div>
 
-      <div className="px-4 pt-3 pb-4">
+      <div className="px-5 pt-3 pb-4">
         {suppliers === null ? (
           <div className="space-y-2">
             {[0, 1, 2].map((i) => (
@@ -55,7 +55,7 @@ export default function SupplierList() {
             }
           />
         ) : (
-          <ul className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
+          <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
             {suppliers.map((s) => (
               <li key={s.id}>
                 <Link to={`/suppliers/${s.id}`} className="flex items-center justify-between px-4 py-3.5">

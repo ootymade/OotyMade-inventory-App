@@ -148,7 +148,7 @@ export default function TrackingBoard() {
     return (
       <div>
         <PageHeader title="Tracking updates" />
-        <div className="space-y-2 px-4 pt-3">
+        <div className="space-y-2 px-5 pt-3">
           {[0, 1, 2].map((i) => (
             <Skeleton key={i} className="h-24" />
           ))}
@@ -178,7 +178,7 @@ export default function TrackingBoard() {
     <div className="pb-6">
       <PageHeader title="Tracking updates" />
 
-      <div className="px-4 pt-3">
+      <div className="px-5 pt-3">
         <SegmentedControl
           options={TABS.map((t) => ({ ...t, label: `${t.label} (${counts[t.value]})` }))}
           value={tab}
@@ -186,7 +186,7 @@ export default function TrackingBoard() {
         />
       </div>
 
-      <div className="px-4 pt-2">
+      <div className="px-5 pt-2">
         <SegmentedControl
           options={SORT_OPTIONS}
           value={sortDir}

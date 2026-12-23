@@ -52,7 +52,7 @@ export default function SupplierDetail() {
         }
       />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-5 pt-4">
         <Card className="space-y-2 text-sm">
           {supplier.contactName && (
             <div className="flex justify-between">

@@ -115,7 +115,7 @@ export default function DailyOrders() {
     <div className="pb-8">
       <PageHeader title="Daily orders" subtitle={`Today: ${todayTotal} order${todayTotal === 1 ? '' : 's'} shipped`} back />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-5 pt-4">
         <div>
           <p className="mb-2 text-sm font-semibold text-slate-500">Today · {fmtDate(today)}</p>
           <Card className="divide-y divide-slate-100 !p-0">

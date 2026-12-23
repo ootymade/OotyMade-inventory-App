@@ -22,7 +22,7 @@ export function Batches() {
   return (
     <div>
       <PageHeader back title="Batches and expiry" right={can('stock.change') && <Button size="sm" onClick={() => setForm({ product: '', qty: '', batch: '', made: today, best: '' })}>Add production</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         {form && <Card><form className="space-y-4" onSubmit={(e) => { e.preventDefault(); add.mutate() }}><p className="text-sm text-slate-600">For goods made here, such as chocolates and Ooty varkey. This adds to stock.</p><ProductPicker value={form.product} onPick={(p) => setForm({ ...form, product: p?.id || '' })} />
           <div className="grid grid-cols-2 gap-3"><Field label="Quantity"><Input required type="number" min="0" step="any" value={form.qty} onChange={set('qty')} /></Field><Field label="Batch number"><Input required value={form.batch} onChange={set('batch')} /></Field><Field label="Made on"><Input type="date" value={form.made} onChange={set('made')} /></Field><Field label="Best before"><Input type="date" required value={form.best} onChange={set('best')} /></Field></div>
           <div className="flex gap-2"><Button type="submit" disabled={!form.product || add.isPending}>Add to stock</Button><Button type="button" variant="outline" onClick={() => setForm(null)}>Cancel</Button></div></form></Card>}
@@ -50,7 +50,7 @@ export function Counts() {
   return (
     <div>
       <PageHeader title="Stock count" subtitle="A few products a day keeps the stock right" />
-      <div className="space-y-5 px-4 py-2">
+      <div className="space-y-5 px-5 py-2">
         <Button size="lg" className="w-full" disabled={start.isPending} onClick={() => start.mutate(null)}>Start today’s count</Button>
         <Card className="space-y-3"><p className="text-sm font-semibold">Or choose the products</p>{pick.map((p) => <p key={p.id} className="flex items-center justify-between text-sm">{p.name}<button type="button" className="tap text-slate-600 underline" onClick={() => setPick(pick.filter((x) => x.id !== p.id))}>Remove</button></p>)}<ProductPicker key={pick.length} label="Add a product" value="" onPick={(p) => p && !pick.some((x) => x.id === p.id) && setPick([...pick, p])} />{pick.length > 0 && <Button variant="outline" onClick={() => start.mutate(pick.map((p) => p.id))} disabled={start.isPending}>Count these {pick.length}</Button>}</Card>
         <Section title="Counts"><Loaded query={query} empty={{ title: 'No counts yet' }}>{(rows) => <Card className="!p-0 divide-y divide-slate-100">{rows.map((c) => <Link key={c.id} to={`/counts/${c.id}`} className="tap flex items-center justify-between gap-2 px-4 py-3 text-sm hover:bg-brand-50"><span>{fmtDateTime(c.created_at)}<span className="block text-slate-600">{c.created_by_name}, {c.count_lines.length} products</span></span><Badge dot tone={COUNT[c.status][1]}>{COUNT[c.status][0]}</Badge></Link>)}</Card>}</Loaded></Section>
@@ -73,7 +73,7 @@ export function CountDetail() {
       return (
         <div>
           <PageHeader back title="Count" subtitle={fmtDateTime(c.created_at)} right={<Badge dot tone={COUNT[c.status][1]}>{COUNT[c.status][0]}</Badge>} />
-          <form className="space-y-3 px-4 py-2" onSubmit={(e) => { e.preventDefault(); submit.mutate(lines.map((l) => ({ productId: l.product_id, counted: Number(v[l.product_id]) }))) }}>
+          <form className="space-y-3 px-5 py-2" onSubmit={(e) => { e.preventDefault(); submit.mutate(lines.map((l) => ({ productId: l.product_id, counted: Number(v[l.product_id]) }))) }}>
             {open && <InlineNotice title="Count what is on the shelf">The app’s number is hidden on purpose, so the count is honest.</InlineNotice>}
             {lines.map((l) => { const d = l.counted - l.expected; return (
               <Card key={l.id} className="flex items-center justify-between gap-3"><div className="min-w-0"><p className="font-semibold text-slate-900">{l.products.name}</p><p className="text-sm text-slate-600">{l.products.sku}{l.products.location && ` · Shelf ${l.products.location}`}</p></div>
@@ -97,7 +97,7 @@ export function Consignments() {
   return (
     <div>
       <PageHeader back title="Consignments" subtitle="Blinkit and Amazon FBA" right={can('purchasing.edit') && <Button as={Link} to="/consignments/new" size="sm">New</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <InlineNotice title="A record only">Nothing here creates a shipment or purchase order with Blinkit or Amazon. Do that on their site.</InlineNotice>
         <Loaded query={query} empty={{ title: 'No consignments', subtitle: 'Record one to set its stock aside.' }}>{(rows) => rows.map((c) => <Link key={c.id} to={`/consignments/${c.id}`} className="block"><Card><p className="flex justify-between gap-2 font-semibold">{c.channel} {c.reference}<Badge dot tone={CSTATUS[c.status][1]}>{CSTATUS[c.status][0]}</Badge></p><p className="text-sm text-slate-600">{num(c.consignment_lines.reduce((s, l) => s + Number(l.quantity), 0))} units{c.dispatch_date && `, leaves ${fmtDate(c.dispatch_date)}`}</p></Card></Link>)}</Loaded>
       </div>
@@ -117,7 +117,7 @@ export function ConsignmentDetail() {
   const tick = useAction(({ item, done }) => rpc('set_consignment_check', { p_id: id, p_item: item, p_done: done }))
   if (f) return (
     <div><PageHeader back title={isNew ? 'New consignment' : 'Edit consignment'} />
-      <form className="space-y-4 px-4 py-2" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
+      <form className="space-y-4 px-5 py-2" onSubmit={(e) => { e.preventDefault(); save.mutate() }}>
         <Field label="Channel"><Select value={f.channel} onChange={(e) => setF({ ...f, channel: e.target.value })}><option>Blinkit</option><option>Amazon FBA</option></Select></Field>
         <Field label="Their reference" hint="The PO or shipment number from Blinkit or Amazon"><Input value={f.reference} onChange={(e) => setF({ ...f, reference: e.target.value })} /></Field>
         <Field label="Leaves on"><Input type="date" value={f.dispatch_date || ''} onChange={(e) => setF({ ...f, dispatch_date: e.target.value })} /></Field>
@@ -134,7 +134,7 @@ export function ConsignmentDetail() {
       const allDone = CHECKS.every((k) => c.checklist[k])
       return (
         <div><PageHeader back title={`${c.channel} ${c.reference}`} subtitle={c.dispatch_date ? `Leaves ${fmtDate(c.dispatch_date)}` : undefined} right={<Badge dot tone={CSTATUS[c.status][1]}>{CSTATUS[c.status][0]}</Badge>} />
-          <div className="space-y-5 px-4 py-2">
+          <div className="space-y-5 px-5 py-2">
             <Section title="Products" right={live && edit && <Button size="sm" variant="ghost" onClick={() => setF({ ...c, dispatch_date: c.dispatch_date || '', lines: c.consignment_lines.map((l) => ({ id: l.product_id, name: l.products.name, qty: l.quantity })) })}>Edit</Button>}><Card className="!p-0 divide-y divide-slate-100">{c.consignment_lines.map((l) => <p key={l.id} className="flex justify-between gap-3 px-4 py-3 text-sm"><span>{l.products.name}</span><span className="shrink-0"><strong>{num(l.quantity)}</strong> {l.products.unit}{live && Number(l.products.quantity) < Number(l.quantity) && <span className="block text-danger-700">Only {num(l.products.quantity)} in stock</span>}</span></p>)}</Card></Section>
             <Section title="Checklist"><Card className="!p-0 divide-y divide-slate-100">{CHECKS.map((k) => <label key={k} className="tap flex items-center gap-3 px-4 text-sm"><input type="checkbox" className="h-5 w-5 accent-brand-600" disabled={!live || !can('orders.pack')} checked={Boolean(c.checklist[k])} onChange={(e) => tick.mutate({ item: k, done: e.target.checked })} />{k}</label>)}</Card></Section>
             {c.note && <Card className="text-sm">{c.note}</Card>}
@@ -152,7 +152,7 @@ export function Reorder() {
   return (
     <div>
       <PageHeader back title="Reorder suggestions" />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <p className="text-sm text-slate-600">Enough for 30 days at the recent rate, half as much again in April, May and December. It uses recorded stock movements only, so Shopify and marketplace sales that were not entered as stock out are not counted.</p>
         <Loaded query={query} empty={{ title: 'Nothing to reorder' }}>{(rows) => <DataTable caption="Reorder" rowKey={(r) => r.product_id} rows={rows} columns={[
           { key: 'n', label: 'Product', sort: (r) => r.name, render: (r) => <Link className={TextLink} to={`/products/${r.product_id}`}>{r.name}</Link> }, { key: 'q', label: 'In stock', right: true, sort: (r) => Number(r.quantity), render: (r) => num(r.quantity) }, { key: 'r', label: 'Set aside', right: true, render: (r) => num(r.reserved) }, { key: 'u', label: 'Used in 30 days', right: true, sort: (r) => Number(r.used_30), render: (r) => num(r.used_30) }, { key: 's', label: 'Suggested', right: true, sort: (r) => Number(r.suggested), render: (r) => <strong>{num(r.suggested)} {r.unit}</strong> },

@@ -41,7 +41,7 @@ export default function ComponentGallery() {
   const [sheetOpen, setSheetOpen] = useState(false)
 
   return (
-    <div className="space-y-8 px-4 pb-8 pt-4">
+    <div className="space-y-8 px-5 pb-8 pt-4">
       <PageHeader title="Component gallery" subtitle="Stage 2a — temporary, admin-only, removed later" back />
 
       <AdminOnly

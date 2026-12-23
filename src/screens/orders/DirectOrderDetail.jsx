@@ -230,7 +230,7 @@ export default function DirectOrderDetail() {
         }
       />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-5 pt-4">
         <div className="flex items-center justify-between">
           <StatusBadge kind="direct" value={invoice.status} />
           <span className="text-sm text-slate-400">
@@ -242,7 +242,7 @@ export default function DirectOrderDetail() {
           <Card className="flex flex-wrap items-center justify-between gap-3 text-sm">
             <span className="min-w-0">
               <span className="block font-semibold text-slate-800">{entity?.legal_name || (entities.data ? 'No company chosen' : '')}</span>
-              {invoice.source && <span className="text-slate-600">Came by {invoice.source}</span>}
+              {invoice.source && <span className="text-slate-600">Came by {invoice.source === 'Shop visit' ? 'walk-in' : invoice.source}</span>}
             </span>
             <span className="flex items-center gap-2">
               <PaymentBadge label={invoice.paymentStatus === 'paid' ? 'Paid' : 'Payment pending'} />

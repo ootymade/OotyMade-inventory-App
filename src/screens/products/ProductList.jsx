@@ -72,7 +72,7 @@ export default function ProductList() {
         }
       />
 
-      <div className="space-y-2 px-4 pt-3">
+      <div className="space-y-2 px-5 pt-3">
         <SearchBox
           value={search}
           onChange={(e) => {
@@ -117,7 +117,7 @@ export default function ProductList() {
         </div>
       </div>
 
-      <div className="mt-2 px-4 pb-4">
+      <div className="mt-2 px-5 pb-4">
         {visible === null ? (
           <div className="space-y-2 pt-2">
             {[0, 1, 2].map((i) => (
@@ -145,7 +145,7 @@ export default function ProductList() {
                 <span className="text-sm font-bold text-slate-900">{formatWeight(totalWeightGrams)}</span>
               </Card>
             )}
-            <ul className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
+            <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
               {visible.map((p) => {
                 const low = p.hasBeenCounted && p.quantity <= p.lowStockThreshold
                 const weight = productWeightGrams(p)

@@ -55,7 +55,7 @@ export default function ChangePassword() {
   return (
     <div>
       <PageHeader title="Change password" back />
-      <form onSubmit={submit} className="space-y-4 px-4 py-4">
+      <form onSubmit={submit} className="space-y-4 px-5 py-4">
         <p className="text-sm text-slate-500">Signed in as {member?.name}</p>
 
         <Field label="Current password">

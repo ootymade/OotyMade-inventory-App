@@ -20,7 +20,7 @@ export default function Approvals() {
   return (
     <div>
       <PageHeader title="Approvals" />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <SegmentedControl options={[{ value: 'pending', label: 'Waiting' }, { value: 'done', label: 'Decided' }]} value={tab} onChange={setTab} />
         <Loaded query={query} empty={{ title: tab === 'pending' ? 'Nothing waiting' : 'Nothing decided yet' }}>{(rows) => rows.map((a) => {
           const admin = can('approvals.admin')

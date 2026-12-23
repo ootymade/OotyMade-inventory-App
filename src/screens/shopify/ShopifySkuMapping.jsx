@@ -97,7 +97,7 @@ export default function ShopifySkuMapping() {
   const productName = (id) => products.find((p) => p.id === id)?.name || 'Unknown product'
 
   return (
-    <div className="space-y-5 px-4 pb-8 pt-4">
+    <div className="space-y-5 px-5 pb-8 pt-4">
       <PageHeader title="Shopify SKU Mapping" back />
 
       <AdminOnly fallback={<EmptyState title="Admins only" subtitle="Ask an admin to map Shopify SKUs to products" />}>

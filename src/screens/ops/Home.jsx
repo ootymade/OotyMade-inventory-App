@@ -1,261 +1,310 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { keepPreviousData } from '@tanstack/react-query'
-import { ArrowRight, ArrowDownRight, ArrowUpRight, CircleCheck, TriangleAlert, CircleAlert, Megaphone } from 'lucide-react'
+import { ArrowRight, Boxes, Check, ChevronRight, CircleCheck, ClipboardList, Clock, CreditCard, Megaphone, MessageCircle, PackageCheck, Phone, PhoneCall, Plus, ScanLine, TriangleAlert, Truck, Undo2 } from 'lucide-react'
 import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { from, get, getAll, rpc } from '../../db/ops.js'
 import { useLoad, Loaded, TextLink } from '../../components/blocks.jsx'
-import { Button, SegmentedControl, Skeleton, StatusBadge } from '../../components/ui.jsx'
-import Trend from '../../components/Trend.jsx'
-import { ago, fmtDate, inr, num, todayIST } from '../../lib/format.js'
+import { WhatsAppSheet } from '../../components/CustomerTools.jsx'
+import { Badge, Card, Skeleton, StatusBadge } from '../../components/ui.jsx'
+import { ago, fmtDate, greeting, inr, num, todayIST, todayLong } from '../../lib/format.js'
+import { normPhone } from '../../lib/phone.js'
 import { orderLink } from './Orders.jsx'
 
 const TABLES = ['shopify_sync_ping', 'approvals', 'returns', 'followup_tasks', 'invoices']
 const ORDERS = ['shopify_sync_ping', 'invoices', 'order_requests']
+const PAID = ['Paid', 'Not captured', 'Part refunded']
 const DAY = 864e5
 const dayOf = (v) => new Date(new Date(v).getTime() + 5.5 * 3600e3).toISOString().slice(0, 10)
-const plural = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
-const isLate = (v) => Date.now() - new Date(v) > DAY
-const wait = (v) => { const h = Math.floor((Date.now() - new Date(v)) / 3600e3); return h < 1 ? 'new' : h < 48 ? `${h}h` : `${Math.floor(h / 24)}d` }
+const startOf = (day) => new Date(`${day}T00:00:00+05:30`)
+const hours = (v) => Math.floor((Date.now() - new Date(v)) / 3600e3)
+const age = (v) => { const h = hours(v); return h < 1 ? 'New' : h < 48 ? `${h} h old` : `${Math.floor(h / 24)} days old` }
+const lakh = (n) => (n >= 1e7 ? `₹${+(n / 1e7).toFixed(2)}Cr` : n >= 1e5 ? `₹${+(n / 1e5).toFixed(1)}L` : inr(n, 0))
+const weekday = (day) => new Intl.DateTimeFormat('en-GB', { weekday: 'short', timeZone: 'Asia/Kolkata' }).format(new Date(`${day}T12:00:00+05:30`))
 
-const ACTIONS = {
-  operations: [['Receive a return', '/returns/new'], ['Count stock', '/counts']],
-  sales: [['New direct order', '/direct-orders/new'], ['My tasks', '/follow-ups']],
+const TINT = {
+  warn: 'bg-warn-50 text-warn-700', danger: 'bg-danger-50 text-danger-700', info: 'bg-info-50 text-info-700',
+  ok: 'bg-ok-50 text-ok-700', slate: 'bg-[#e7e4d6] text-slate-700',
 }
-const OFFICE = [['New direct order', '/direct-orders/new'], ['Open a return', '/returns/new']]
+const Title = ({ children, right }) => <div className="mb-2 flex min-h-6 items-baseline justify-between gap-3"><h2 className="text-[15px] font-bold text-slate-900">{children}</h2>{right}</div>
+const Quiet = ({ children }) => <Card className="text-sm text-slate-600">{children}</Card>
+const Fail = ({ query }) => <Quiet>This could not be loaded. <button type="button" className={TextLink} onClick={() => query.refetch()}>Try again</button></Quiet>
+const line = 'flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-3.5 py-3'
 
-function Panel({ title, sub, link, children, className = '' }) {
-  return (
-    <section className={`min-w-0 rounded-lg border border-slate-200 bg-white ${className}`}>
-      <div className="flex items-start justify-between gap-3 px-4 pb-3 pt-4 sm:px-5">
-        <div className="min-w-0"><h2 className="text-base font-semibold text-slate-900">{title}</h2>{sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}</div>
-        {link && <Link to={link[1]} className="tap -my-3 flex shrink-0 items-center justify-end gap-1 text-sm font-semibold text-brand-600 hover:underline">{link[0]}<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>}
-      </div>
-      {children}
-    </section>
-  )
-}
-const Rows = ({ children }) => <div className="divide-y divide-slate-100 pb-2">{children}</div>
-const row = 'flex min-h-14 items-center gap-3 px-4 py-2.5 text-sm hover:bg-brand-50 sm:px-5'
-const Quiet = ({ children }) => <p className="px-4 pb-5 text-sm text-slate-600 sm:px-5">{children}</p>
-
-// A panel's own loading and error states, so one slow part never hides the rest.
-function Part({ query, lines = 4, children }) {
-  if (query.data === undefined && query.error) return <Quiet>This could not be loaded. <button type="button" className={TextLink} onClick={() => query.refetch()}>Try again</button></Quiet>
-  if (query.data === undefined) return <div aria-label="Loading" className="space-y-2 px-4 pb-4 sm:px-5">{Array.from({ length: lines }, (_, i) => <Skeleton key={i} className="h-10" />)}</div>
-  return children(query.data)
+// Loading and error states of one part, so a slow part never hides the rest.
+function Part({ query, height = 'h-40', children }) {
+  if (query.data !== undefined) return children(query.data)
+  return query.error ? <Fail query={query} /> : <Skeleton className={`${height} !rounded-2xl`} />
 }
 
-// ---------- the job in front of everyone: orders waiting to leave ----------
-function Dispatch({ d }) {
-  const queue = useLoad(['pack-queue'], () => getAll(() => from('pack_orders_view').select('*').eq('stage', 'to_pack').order('created_at').order('id')), { tables: ORDERS })
-  const oldest = (queue.data || []).filter((o) => !o.on_hold && !o.payment_problem).slice(0, 4)
-  const steps = [
-    ['Packed, ready to hand over', d.packed, '/dispatch', d.noTracking > 0 && `${num(d.noTracking)} without tracking`],
-    ['Open handover lists', d.openManifests, '/dispatch'],
-    ['On hold', d.onHold, '/pack?show=blocked'],
-    ['With courier, no recent update', d.stale, '/orders?view=stale'],
-  ]
-  return (
-    <section aria-label="Packing and dispatch" className="overflow-hidden rounded-lg bg-brand-600 text-white lg:grid lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)]">
-      <div className="p-5 sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <p className="flex items-baseline gap-3"><span className="text-6xl font-semibold leading-none tracking-tight">{num(d.toPack)}</span><span className="text-lg text-white/90">{d.toPack === 1 ? 'order' : 'orders'} to pack</span></p>
-          {d.toPack > 0 && <Link to="/pack" className="tap flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-gold px-5 sm:w-auto font-semibold text-brand-900 hover:bg-[#d8b95f]">Start packing<ArrowRight aria-hidden="true" className="h-5 w-5" /></Link>}
-        </div>
-        <p className="mt-4 text-sm text-white/85">{!d.toPack ? 'Everything is packed. New orders appear here by themselves.' : d.overdue > 0 ? <><strong className="text-gold">{plural(d.overdue, 'order')}</strong> waiting more than 24 hours. Oldest first:</> : 'All came in within the last 24 hours. Oldest first:'}</p>
-        {oldest.length > 0 && (
-          <ul className="mt-2 flex flex-wrap gap-2">
-            {oldest.map((o) => {
-              const late = isLate(o.created_at)
-              return <li key={o.id}><Link to={`/pack/${o.channel}/${o.id}`} className={`tap flex items-center gap-2 rounded-lg border px-3 text-sm font-semibold hover:bg-white/10 ${late ? 'border-gold' : 'border-white/30'}`}>{o.label}<span className={`font-medium ${late ? 'text-gold' : 'text-white/80'}`}>{wait(o.created_at)}</span></Link></li>
-            })}
-          </ul>
-        )}
-      </div>
-      <div className="flex flex-col divide-y divide-white/15 border-t border-white/15 lg:border-l lg:border-t-0">
-        {steps.map(([label, value, to, extra]) => (
-          <Link key={label} to={to} className="flex min-h-14 flex-1 items-center gap-3 px-5 py-2 hover:bg-brand-700 sm:px-6">
-            <span className="min-w-0 flex-1 text-sm"><span className={value > 0 ? 'text-white' : 'text-white/75'}>{label}</span>{extra && <span className="block text-xs font-medium text-gold">{extra}</span>}</span>
-            <span className={`text-2xl font-semibold leading-none ${value > 0 ? 'text-white' : 'text-white/60'}`}>{num(value)}</span>
-          </Link>
-        ))}
-      </div>
-    </section>
-  )
-}
-
-// ---------- only what needs a person, most urgent first ----------
-function Attention({ d, can, stockPanel, taskPanel }) {
+// ---------- shared: one line for each thing that needs a person ----------
+function Attention({ d, skip = [], title = 'Needs your attention', extra }) {
+  const { can } = useTeamMember()
   const counts = useLoad(['last-counts'], () => get(from('daily_order_counts').select('order_date').gt('order_count', 0).neq('channel', 'Direct').order('order_date', { ascending: false }).limit(1)), { enabled: can('counts.edit') })
   const lastCount = counts.data?.[0]?.order_date
-  const list = [
-    ['danger', taskPanel ? 0 : d.followupsOverdue, 'Follow-ups overdue', 'Customers are waiting for a call or message', '/follow-ups'],
-    ['warn', d.approvals, 'Approvals waiting', 'Stock changes, returns or cancellations', '/approvals'],
-    ['warn', d.uncaptured, 'Payments not captured', 'Capture them in Shopify before they expire', '/orders?payment=Not captured'],
-    ['warn', d.returnsToInspect, 'Returns to receive or inspect', 'Stock comes back only after inspection', '/returns'],
-    ['warn', d.nearExpiry, 'Batches near or past best before', 'Sell first, or write off', '/batches?show=expiring'],
-    ['warn', taskPanel ? 0 : (d.followupsDue || 0) - (d.followupsOverdue || 0), 'Follow-ups due today', '', '/follow-ups'],
-    ['warn', stockPanel ? 0 : d.lowStock, 'Products low or out of stock', 'At or below their low-stock level', '/products?filter=low-stock'],
-  ].filter(([, n]) => n > 0)
   const stale = counts.data && (!lastCount || lastCount < todayIST(-2))
+  const s = (n, one, many = `${one}s`) => `${num(n)} ${n === 1 ? one : many}`
+  const list = [
+    ['approvals', d.approvals, s(d.approvals, 'approval') + ' waiting', 'Decide', '/approvals', Check, 'warn'],
+    ['overdue', d.overdue, s(d.overdue, 'order') + ' overdue to pack', 'Over 24 hours', '/pack?show=overdue', PackageCheck, 'danger'],
+    ['toPack', d.toPack, s(d.toPack, 'order') + ' to pack', 'Open queue', '/pack', PackageCheck, 'info'],
+    ['uncaptured', d.uncaptured, s(d.uncaptured, 'payment') + ' not captured', 'In Shopify', '/orders?payment=Not captured', CreditCard, 'warn'],
+    ['stale', d.stale, s(d.stale, 'parcel') + ' delayed', 'No update', '/orders?view=stale', Truck, 'danger'],
+    ['onHold', d.onHold, s(d.onHold, 'order') + ' on hold', '', '/pack?show=blocked', ClipboardList, 'info'],
+    ['noTracking', d.noTracking, s(d.noTracking, 'packed order') + ' without tracking', '', '/dispatch', Truck, 'warn'],
+    ['lowStock', d.lowStock, s(d.lowStock, 'product') + ' low on stock', 'Reorder', '/products?filter=low-stock', TriangleAlert, 'danger'],
+    ['nearExpiry', d.nearExpiry, s(d.nearExpiry, 'batch', 'batches') + ' near expiry', 'Sell first', '/batches?show=expiring', Clock, 'info'],
+    ['returns', d.returnsToInspect, s(d.returnsToInspect, 'return') + ' to inspect', '', '/returns', Undo2, 'info'],
+    ['followups', d.followupsDue, s(d.followupsDue, 'follow-up') + ' due', d.followupsOverdue ? `${num(d.followupsOverdue)} overdue` : 'Today', '/follow-ups', PhoneCall, d.followupsOverdue ? 'danger' : 'info'],
+    ['counts', stale ? 1 : 0, 'Marketplace counts missing', lastCount ? `Since ${fmtDate(lastCount)}` : '', '/daily-orders', ClipboardList, 'warn'],
+  ].filter(([key, n]) => n > 0 && !skip.includes(key))
+  if (!list.length) return extra ? null : <section><Title>{title}</Title><p className={`${line} text-sm font-semibold text-ok-700`}><CircleCheck aria-hidden="true" className="h-5 w-5" />Nothing is waiting. You are up to date.</p></section>
   return (
-    <Panel title="Needs attention">
-      {!list.length && !stale ? <p className="flex items-center gap-2 px-4 pb-5 text-sm text-ok-700 sm:px-5"><CircleCheck aria-hidden="true" className="h-5 w-5" />Nothing is waiting. You are up to date.</p> : (
-        <Rows>
-          {list.map(([tone, n, title, why, to]) => {
-            const Icon = tone === 'danger' ? CircleAlert : TriangleAlert
-            return <Link key={title} to={to} className={row}><Icon aria-hidden="true" className={`h-5 w-5 shrink-0 ${tone === 'danger' ? 'text-danger-600' : 'text-warn-500'}`} /><span className="min-w-0 flex-1"><span className="block font-semibold text-slate-900">{title}</span>{why && <span className="block text-slate-600">{why}</span>}</span><strong className="text-lg text-slate-900">{num(n)}</strong></Link>
-          })}
-          {stale && <Link to="/daily-orders" className={row}><TriangleAlert aria-hidden="true" className="h-5 w-5 shrink-0 text-warn-500" /><span className="min-w-0 flex-1"><span className="block font-semibold text-slate-900">Marketplace orders not entered</span><span className="block text-slate-600">{lastCount ? `Last entered for ${fmtDate(lastCount)}` : 'None entered yet'}</span></span><ArrowRight aria-hidden="true" className="h-5 w-5 text-slate-500" /></Link>}
-        </Rows>
-      )}
-    </Panel>
+    <section>
+      <Title>{title}</Title>
+      <div className="space-y-2">{list.map(([key, , text, sub, to, Icon, tone]) => (
+        <Link key={key} to={to} className="flex min-h-14 items-center gap-3 rounded-[14px] border border-slate-200 bg-white px-3.5 py-2 hover:bg-brand-50">
+          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px] ${TINT[tone]}`}><Icon aria-hidden="true" className="h-5 w-5" /></span>
+          <span className="min-w-0 flex-1 text-[15px] font-semibold leading-tight text-slate-900">{text}</span>
+          {sub && <span className="shrink-0 text-right text-[13px] text-slate-500">{sub}</span>}
+          <ChevronRight aria-hidden="true" className="h-[18px] w-[18px] shrink-0 text-slate-500" />
+        </Link>
+      ))}</div>
+    </section>
   )
 }
 
-// ---------- Shopify trend ----------
-const PAID = ['Paid', 'Not captured', 'Part refunded']
-const short = (n) => (n >= 1e5 ? `₹${+(n / 1e5).toFixed(1)}L` : n >= 1000 ? `₹${+(n / 1000).toFixed(1)}k` : `₹${num(n)}`)
+const Tiles = ({ list }) => (
+  <div className="grid grid-cols-2 gap-2.5">{list.map(([label, value, to, tone]) => (
+    <Link key={label} to={to} className={`flex min-h-16 items-center gap-2.5 rounded-[14px] px-3.5 py-3 hover:opacity-90 ${TINT[tone]}`}><span className="text-[26px] font-bold leading-none">{value == null ? '–' : num(value)}</span><span className="text-sm font-semibold leading-tight">{label}</span></Link>
+  ))}</div>
+)
 
-function Delta({ now, before, days }) {
-  if (!before) return <span className="text-xs text-slate-500">{days} days</span>
-  const p = Math.round(((now - before) / before) * 100)
-  const Icon = p < 0 ? ArrowDownRight : ArrowUpRight
-  return <span className={`flex items-center gap-1 text-xs font-semibold ${p > 0 ? 'text-ok-700' : p < 0 ? 'text-danger-700' : 'text-slate-600'}`}>{p !== 0 && <Icon aria-hidden="true" className="h-4 w-4" />}{p === 0 ? 'Same as before' : `${p > 0 ? '+' : ''}${p}%`}</span>
-}
-
-function Sales({ days, money, className }) {
-  const [metric, setMetric] = useState('orders')
-  const query = useLoad(['home-shopify', days], async () => {
-    const start = new Date(`${todayIST(1 - days)}T00:00:00+05:30`)
-    const [rows, first] = await Promise.all([
-      getAll(() => from('orders_view').select('id, created_at, total').eq('channel', 'shopify').neq('status', 'Cancelled').in('payment', PAID).gte('created_at', new Date(start - days * DAY).toISOString()).order('created_at').order('id')),
-      get(from('orders_view').select('created_at').eq('channel', 'shopify').order('created_at').limit(1)),
-    ])
-    return { rows, span: days, start: start.getTime(), at: Date.now(), first: first[0]?.created_at }
-  }, { tables: ['shopify_sync_ping'], placeholderData: keepPreviousData })
+// ---------- owner and admin ----------
+function SalesToday({ d }) {
+  const [at, setAt] = useState(6)
+  const today = todayIST()
+  const query = useLoad(['home-sales', today], () => {
+    const month = startOf(`${today.slice(0, 8)}01`), week = startOf(todayIST(-6))
+    return getAll(() => from('orders_view').select('id, created_at, total').eq('channel', 'shopify').neq('status', 'Cancelled').in('payment', PAID).gte('created_at', new Date(Math.min(month, week)).toISOString()).order('created_at').order('id'))
+  }, { tables: ['shopify_sync_ping'] })
+  const direct = (d.salesToday || []).filter((s) => s.channel !== 'Shopify' && s.amount != null && s.orders > 0)
   return (
-    <Panel title="Shopify orders" sub="Paid and to-be-captured orders, without cancelled ones" className={className}>
-      <Part query={query} lines={6}>{({ rows, span, start, at, first }) => {
-        // The earlier period stops at the same time of day, and is only used
-        // when the app holds orders for all of it.
-        const full = first && new Date(first).getTime() <= start - span * DAY
-        const sum = (list) => { const orders = list.length, sales = list.reduce((s, r) => s + Number(r.total || 0), 0); return { orders, sales, average: orders ? sales / orders : 0 } }
-        const t = (r) => new Date(r.created_at).getTime()
-        const now = sum(rows.filter((r) => t(r) >= start))
-        const before = full ? sum(rows.filter((r) => t(r) >= start - span * DAY && t(r) < at - span * DAY)) : {}
-        const byDay = {}
-        rows.forEach((r) => { if (t(r) >= start) (byDay[dayOf(r.created_at)] ||= []).push(r) })
-        const points = Array.from({ length: span }, (_, i) => { const day = todayIST(i + 1 - span); return { day, value: sum(byDay[day] || [])[metric] } })
-        const tabs = [['orders', 'Orders', num], ...(money ? [['sales', 'Sales', (v) => inr(v, 0)], ['average', 'Average order', (v) => inr(v, 0)]] : [])]
-        const [, label, format] = tabs.find(([k]) => k === metric)
+    <section aria-label="Shopify sales" className="rounded-3xl bg-brand-600 p-5 text-white">
+      {!query.data ? (query.error ? <p className="text-sm">Sales could not be loaded. <button type="button" className="tap font-semibold text-gold underline" onClick={() => query.refetch()}>Try again</button></p> : <div className="h-72" aria-label="Loading" />) : (() => {
+        const sum = (l) => l.reduce((t, r) => t + Number(r.total || 0), 0)
+        const days = Array.from({ length: 7 }, (_, i) => { const day = todayIST(i - 6), rows = query.data.filter((r) => dayOf(r.created_at) === day); return { day, orders: rows.length, sales: sum(rows) } })
+        const cur = days[at]
+        const max = Math.max(1, ...days.map((x) => x.sales))
+        // Yesterday up to this time, so a morning is not compared with a whole day.
+        const now = Date.now(), yStart = startOf(todayIST(-1)).getTime()
+        const before = sum(query.data.filter((r) => { const t = new Date(r.created_at).getTime(); return t >= yStart && t <= now - DAY }))
+        const change = at === 6 && before ? Math.round(((cur.sales - before) / before) * 100) : null
+        const month = sum(query.data.filter((r) => dayOf(r.created_at).slice(0, 7) === today.slice(0, 7)))
         return (
-          <div className={`px-4 pb-2 sm:px-5 ${query.isPlaceholderData ? 'opacity-60' : ''}`}>
-            <div role="group" aria-label="Choose what the chart shows" className="grid grid-cols-3 border-b border-slate-200">
-              {tabs.map(([k, l, f]) => (
-                <button key={k} type="button" aria-pressed={metric === k} onClick={() => setMetric(k)} className={`tap -mb-px min-w-0 border-b-[3px] py-3 pr-2 text-left ${metric === k ? 'border-brand-600' : 'border-transparent hover:border-slate-300'}`}>
-                  <span className="block truncate text-xs text-slate-600 sm:text-sm">{l}</span>
-                  <span className={`block text-lg font-semibold leading-tight sm:text-2xl ${metric === k ? 'text-slate-900' : 'text-slate-700'}`}>{f(now[k])}</span>
-                  <Delta now={now[k]} before={before[k]} days={span} />
+          <div className="space-y-3.5">
+            <div className="flex min-h-7 items-center justify-between gap-2"><h2 className="text-[13px] uppercase tracking-[0.06em] text-[#d9cfa8]">Shopify sales {at === 6 ? 'today' : fmtDate(cur.day)}</h2>{change != null && <span className={`whitespace-nowrap rounded-xl px-2.5 py-1 text-[13px] font-semibold ${change < 0 ? 'bg-[#f9dda6] text-[#6b3f00]' : 'bg-[#2e5a28] text-[#bfe8b8]'}`}>{change > 0 && '+'}{change}% vs yesterday</span>}</div>
+            <p aria-live="polite" className="font-display text-[44px] font-semibold leading-none">{inr(cur.sales, 0)}</p>
+            <div role="group" aria-label="Sales on the last seven days" className="flex gap-2.5">
+              {days.map((x, i) => (
+                <button key={x.day} type="button" aria-pressed={at === i} aria-label={`${fmtDate(x.day)}: ${inr(x.sales, 0)}, ${x.orders} orders`} onClick={() => setAt(i)} className="group flex min-w-0 flex-1 flex-col items-center gap-1.5">
+                  <span className="flex h-20 w-full items-end"><span className={`w-full rounded-md ${at === i ? 'bg-gold' : 'bg-[#4f7f47] group-hover:bg-[#659a5b]'}`} style={{ height: `${Math.max(3, (x.sales / max) * 100)}%` }} /></span>
+                  <span className={`text-xs ${at === i ? 'font-semibold text-gold' : 'text-[#bfc9b5]'}`}>{i === 6 ? 'Today' : weekday(x.day)}</span>
                 </button>
               ))}
             </div>
-            <Trend points={points} label={label} format={format} axis={metric === 'orders' ? num : short} whole={metric === 'orders'} unit={metric === 'orders' ? 'orders' : ''} />
-            <p className="pb-2 text-xs text-slate-500">{full ? `Compared with the ${span} days before, up to the same time of day.` : first ? `No comparison yet: this app has orders from ${fmtDate(first)}.` : 'No Shopify orders yet.'}</p>
+            <dl className="grid grid-cols-3 gap-2.5 border-t border-[#34502f] pt-3 text-[13px]">{[['Orders', num(cur.orders)], ['Average order', cur.orders ? inr(cur.sales / cur.orders, 0) : '–'], ['Month so far', lakh(month)]].map(([k, v]) => <div key={k}><dt className="text-[#bfc9b5]">{k}</dt><dd className="text-lg font-bold">{v}</dd></div>)}</dl>
+            {direct.length > 0 && <p className="border-t border-[#34502f] pt-3 text-[13px] text-[#d9cfa8]">Direct today, on its own: {direct.map((s) => `${s.channel.replace('Direct: ', '')} ${inr(s.amount, 0)}`).join(' · ')}</p>}
           </div>
         )
-      }}</Part>
-    </Panel>
+      })()}
+    </section>
   )
 }
 
-// ---------- channels and best sellers, from the same report ----------
-function Ranked({ list, name, value, note }) {
-  const max = Math.max(1, ...list.map(value))
-  return <ul className="space-y-3 px-4 pb-5 sm:px-5">{list.map((r) => <li key={name(r)} className="text-sm"><span className="flex items-baseline justify-between gap-3"><span className="min-w-0 truncate text-slate-800">{name(r)}</span><span className="shrink-0 text-slate-600"><strong className="text-slate-900">{num(value(r))}</strong>{note(r)}</span></span><span aria-hidden="true" className="mt-1.5 block h-1.5 rounded-full bg-slate-100"><span className="block h-full rounded-full bg-brand-500" style={{ width: `${(value(r) / max) * 100}%` }} /></span></li>)}</ul>
-}
-function Channels({ query, days }) {
-  return <Panel title="Orders by channel" sub={`Last ${days} days`} link={['Reports', '/reports']}><Part query={query}>{(r) => (r.channels.length ? <Ranked list={r.channels} name={(c) => c.channel} value={(c) => Number(c.orders)} note={(c) => (c.amount == null ? '' : ` · ${inr(c.amount, 0)}`)} /> : <Quiet>No orders in this period.</Quiet>)}</Part><p className="border-t border-slate-100 px-4 py-3 text-xs text-slate-600 sm:px-5">Marketplaces show the counts your team types in. <Link to="/daily-orders" className={TextLink}>Enter counts</Link></p></Panel>
-}
-function BestSellers({ query, days }) {
-  return <Panel title="Best sellers" sub={`Units sold in the last ${days} days`} link={['Reports', '/reports']}><Part query={query}>{(r) => (r.skus.length ? <Ranked list={r.skus.slice(0, 6)} name={(s) => s.title} value={(s) => Number(s.units)} note={() => ''} /> : <Quiet>Nothing sold in this period.</Quiet>)}</Part></Panel>
-}
-
-function LowStock() {
-  const query = useLoad(['home-low'], () => getAll(() => from('products').select('id, name, quantity, unit, low_stock_threshold').eq('has_been_counted', true).order('id')), { tables: ['products'] })
+const SHARE = ['#1e3a1a', '#c9a84c', '#6e8b5e', '#c9c2ac']
+function ChannelShare({ report }) {
   return (
-    <Panel title="Running out" link={['Stock', '/products?filter=low-stock']}>
-      <Part query={query}>{(all) => {
-        const low = all.map((p) => ({ ...p, q: Number(p.quantity), t: Number(p.low_stock_threshold) })).filter((p) => p.q <= p.t)
-        // Products about to run out come before those already at zero, because
-        // there is still time to act on them.
-        const out = low.filter((p) => p.q <= 0).length
-        const next = low.filter((p) => p.q > 0).sort((a, b) => a.q / a.t - b.q / b.t)
-        if (!low.length) return <Quiet>Every counted product is above its low-stock level.</Quiet>
-        return (
-          <>
-            <p className="px-4 pb-1 text-sm text-slate-600 sm:px-5"><strong className={out ? 'text-danger-700' : ''}>{num(out)}</strong> already at zero, <strong className="text-slate-900">{num(next.length)}</strong> running low.</p>
-            <Rows>{(next.length ? next : low).slice(0, 5).map((p) => (
-              <Link key={p.id} to={`/products/${p.id}`} className={row}><span className="min-w-0 flex-1 truncate text-slate-800">{p.name}</span><span className="shrink-0 text-right"><strong className={p.q <= 0 ? 'text-danger-700' : 'text-slate-900'}>{num(p.q)} {p.unit}</strong><span className="block text-xs text-slate-500">low at {num(p.t)}</span></span></Link>
-            ))}</Rows>
-          </>
-        )
-      }}</Part>
-    </Panel>
+    <Part query={report} height="h-28">{(r) => {
+      const all = r.channels.map((c) => [c.channel.replace('Direct: ', 'Direct, '), Number(c.orders)]).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+      const list = all.length > 4 ? [...all.slice(0, 3), ['Others', all.slice(3).reduce((t, [, n]) => t + n, 0)]] : all
+      const total = list.reduce((t, [, n]) => t + n, 0)
+      return (
+        <Card className="space-y-3">
+          <div className="flex items-center justify-between"><h2 className="text-[15px] font-bold">Orders by channel</h2><span className="text-[13px] text-slate-500">Last 7 days</span></div>
+          {!total ? <p className="text-sm text-slate-600">No orders in the last 7 days.</p> : <>
+            <div aria-hidden="true" className="flex h-3 gap-0.5 overflow-hidden rounded-md">{list.map(([name, n], i) => <span key={name} style={{ flex: n, background: SHARE[i] }} />)}</div>
+            <ul className="flex flex-wrap gap-x-4 gap-y-2 text-[13px] text-slate-700">{list.map(([name, n], i) => <li key={name} className="flex items-center gap-1.5"><span aria-hidden="true" className="h-2.5 w-2.5 rounded-[3px]" style={{ background: SHARE[i] }} />{name} <strong>{Math.round((n / total) * 100)}%</strong><span className="text-slate-500">({num(n)})</span></li>)}</ul>
+          </>}
+          <p className="text-xs text-slate-500">Share of orders. Marketplaces use the counts your team enters.</p>
+        </Card>
+      )
+    }}</Part>
   )
 }
 
-function Recent({ className }) {
-  const query = useLoad(['home-recent'], () => get(from('orders_view').select('*').order('created_at', { ascending: false }).order('id').limit(6)), { tables: ORDERS })
+function Numbers({ d, report }) {
+  const { can } = useTeamMember()
+  const cost = can('cost.view')
+  const margin = useLoad(['home-stock-value'], () => rpc('report_margin', { p_from: todayIST(), p_to: todayIST() }), { enabled: cost, staleTime: 300000 })
+  const sent = report.data?.dispatch
+  const rate = sent?.dispatched ? Math.round((sent.within24 / sent.dispatched) * 100) : null
+  const tiles = [
+    ['To pack', num(d.toPack), d.overdue ? `${num(d.overdue)} overdue` : 'None overdue', d.overdue ? 'warn' : 'ok', '/pack'],
+    ['Dispatched in 24 h', rate == null ? '–' : `${rate}%`, rate == null ? 'None sent in 7 days' : 'Last 7 days', rate == null ? 'slate' : rate >= 95 ? 'ok' : 'warn', '/reports'],
+    ['Returns this week', num(d.returnsWeek), d.returnsToInspect ? `${num(d.returnsToInspect)} to inspect` : 'None to inspect', d.returnsToInspect ? 'info' : 'slate', '/returns'],
+    cost ? ['Stock value', margin.data ? lakh(margin.data.stockValue) : '–', margin.data?.withoutCost ? `${num(margin.data.withoutCost)} have no cost` : 'At cost', 'slate', '/reports']
+      : ['Packed, not sent', num(d.packed), d.noTracking ? `${num(d.noTracking)} no tracking` : 'All have tracking', d.noTracking ? 'warn' : 'slate', '/dispatch'],
+  ]
+  return <div className="grid grid-cols-2 gap-3">{tiles.map(([label, value, sub, tone, to]) => <Link key={label} to={to} className="flex min-w-0 flex-col gap-1.5 rounded-2xl border border-slate-200 bg-white p-3.5 hover:bg-brand-50"><span className="text-[13px] text-slate-500">{label}</span><span className="text-[28px] font-bold leading-tight text-slate-900">{value}</span><Badge tone={tone} className="max-w-full self-start !whitespace-normal !text-xs">{sub}</Badge></Link>)}</div>
+}
+
+function OwnerHome({ d }) {
+  const report = useLoad(['home-report', 7], () => rpc('report_business', { p_from: todayIST(-6), p_to: todayIST() }))
   return (
-    <Panel title="Latest orders" link={['All orders', '/orders']} className={className}>
-      <Part query={query} lines={6}>{(list) => (list.length ? <Rows>{list.map((o) => (
-        <Link key={o.id} to={orderLink(o)} className={row}>
-          <span className="min-w-0 flex-1"><span className="block truncate font-semibold text-slate-900">{o.label} <span className="font-normal text-slate-700">{o.customer_name || 'No name'}</span></span><span className="block text-xs text-slate-500">{ago(o.created_at)}{o.payment !== 'Paid' && ` · ${o.payment}`}</span></span>
-          <span className="flex shrink-0 flex-col items-end gap-1 sm:flex-row-reverse sm:items-center sm:gap-4">{o.total != null && <strong className="text-right text-slate-900 sm:min-w-20">{inr(o.total, 0)}</strong>}<StatusBadge kind="order" value={o.status} /></span>
-        </Link>
-      ))}</Rows> : <Quiet>No orders yet.</Quiet>)}</Part>
-    </Panel>
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-6">
+      <div className="space-y-4"><SalesToday d={d} /><ChannelShare report={report} /></div>
+      <div className="space-y-4"><Numbers d={d} report={report} /><Attention d={d} skip={['overdue', 'toPack', 'returns']} /></div>
+    </div>
   )
 }
 
-function MyWork() {
-  const mine = useLoad(['my-followups'], () => get(from('followup_tasks').select('*').eq('status', 'open').lte('due_date', todayIST()).order('due_date').limit(5)))
-  const drafts = useLoad(['my-drafts'], () => get(from('invoices').select('id, customer_name_snapshot, created_at').eq('status', 'draft').order('created_at', { ascending: false }).limit(5)))
+// ---------- manager and sales ----------
+const AddOrder = () => (
+  <Link to="/direct-orders/new" className="flex min-h-[72px] items-center gap-3.5 rounded-[18px] bg-brand-600 px-4 py-3 text-white hover:bg-brand-700">
+    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[14px] bg-gold text-brand-600"><Plus aria-hidden="true" strokeWidth={2.6} className="h-6 w-6" /></span>
+    <span className="flex-1"><span className="block text-[17px] font-bold">Add direct order</span><span className="block text-[13px] text-[#c9d3bf]">WhatsApp, phone or walk-in</span></span>
+    <ChevronRight aria-hidden="true" className="h-5 w-5 text-gold" />
+  </Link>
+)
+const act = 'tap flex shrink-0 items-center justify-center rounded-xl px-3.5 text-sm font-semibold'
+const solid = `${act} bg-brand-600 text-white hover:bg-brand-700`, hollow = `${act} border-[1.5px] border-brand-600 bg-white text-brand-600 hover:bg-brand-50`
+
+function NeedWork({ d }) {
+  const { member } = useTeamMember()
+  const staleDays = member.settings?.stale_days || 5
+  const query = useLoad(['home-work', staleDays], async () => {
+    const pick = () => from('orders_view').select('*').order('created_at').order('id')
+    const [pay, stale, hold, address] = await Promise.all([
+      getAll(() => pick().eq('status', 'Payment pending')),
+      get(pick().in('status', ['Dispatched', 'In transit']).lt('status_at', new Date(Date.now() - staleDays * DAY).toISOString()).gt('status_at', new Date(Date.now() - 30 * DAY).toISOString()).limit(3)),
+      get(pick().eq('status', 'On hold').limit(3)),
+      getAll(() => from('order_requests').select('id, reason, shopify_order_id, invoice_id').eq('kind', 'address_change').eq('status', 'open').order('created_at').order('id')),
+    ])
+    const ids = address.slice(0, 3).map((a) => a.shopify_order_id || a.invoice_id)
+    const orders = ids.length ? await get(from('orders_view').select('*').in('id', ids)) : []
+    return { pay, stale, hold, address, orders }
+  }, { tables: ORDERS })
+  const q = query.data
+  const first = q && [
+    ...q.pay.slice(0, 2).map((o) => ({ o, tag: 'Payment pending', tone: 'warn', sub: [o.customer_name, o.total != null && inr(o.total, 0), ago(o.created_at)], call: true })),
+    ...q.stale.slice(0, 2).map((o) => ({ o, tag: `No update for ${Math.floor(hours(o.status_at) / 24)} days`, tone: 'danger', sub: [o.customer_name, o.courier_name], button: 'Update' })),
+    ...q.address.slice(0, 1).map((a) => ({ o: q.orders.find((o) => o.id === (a.shopify_order_id || a.invoice_id)), tag: 'Address change', tone: 'slate', sub: [a.reason], button: 'Fix' })).filter((x) => x.o),
+    ...q.hold.slice(0, 1).map((o) => ({ o, tag: 'On hold', tone: 'info', sub: [o.customer_name, ago(o.created_at)], button: 'Open' })),
+  ].slice(0, 4)
   return (
     <>
-      <Panel title="Follow-ups due" link={['All follow-ups', '/follow-ups']}><Part query={mine}>{(l) => (l.length ? <Rows>{l.map((t) => <Link key={t.id} to="/follow-ups" className={row}><span className="min-w-0 flex-1"><span className="block font-semibold text-slate-900">{t.title}</span><span className="block text-slate-600">{[t.customer_name, t.order_label].filter(Boolean).join(' · ')}</span></span><span className={`shrink-0 text-xs font-semibold ${t.due_date < todayIST() ? 'text-danger-700' : 'text-slate-600'}`}>{t.due_date < todayIST() ? fmtDate(t.due_date) : 'Today'}</span></Link>)}</Rows> : <Quiet>No follow-ups are due today.</Quiet>)}</Part></Panel>
-      <Panel title="Draft direct orders" link={['All direct orders', '/direct-orders']}><Part query={drafts}>{(l) => (l.length ? <Rows>{l.map((t) => <Link key={t.id} to={`/direct-orders/${t.id}`} className={row}><span className="min-w-0 flex-1 truncate font-semibold text-slate-900">{t.customer_name_snapshot}</span><span className="text-slate-600">{fmtDate(t.created_at)}</span></Link>)}</Rows> : <Quiet>No drafts are waiting.</Quiet>)}</Part></Panel>
+      <section><Title>Orders that need work</Title><Tiles list={[['Payment pending', q?.pay.length, '/orders?status=Payment pending', 'warn'], ['On hold', d.onHold, '/orders?status=On hold', 'info'], ['Delivery delayed', d.stale, '/orders?view=stale', 'danger'], ['Address change', q?.address.length, q?.orders[0] ? orderLink(q.orders[0]) : '/orders', 'slate']]} /></section>
+      {query.error && !q ? <Fail query={query} /> : first?.length > 0 && (
+        <section>
+          <Title right={<Link to="/orders" className="tap -my-3 flex items-center text-[13px] font-semibold text-brand-600">See all</Link>}>Work these first</Title>
+          <div className="space-y-2">{first.map(({ o, tag, tone, sub, call, button }) => {
+            const phone = call && normPhone(o.customer_phone)
+            return (
+              <div key={tag + o.id} className={line}>
+                <Link to={orderLink(o)} className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-x-2 gap-y-1"><strong className="text-[15px]">{o.label}</strong><Badge tone={tone} className="!text-xs">{tag}</Badge></span><span className="mt-1 block truncate text-[13px] text-slate-500">{sub.filter(Boolean).join(' · ') || 'No name'}</span></Link>
+                {phone ? <a href={`tel:+91${phone}`} aria-label={`Call about ${o.label}`} className={solid}>Call</a> : <Link to={orderLink(o)} aria-label={`${button || 'Open'} ${o.label}`} className={hollow}>{button || 'Open'}</Link>}
+              </div>
+            )
+          })}</div>
+        </section>
+      )}
     </>
   )
 }
 
-const RANGES = [7, 30, 90].map((d) => ({ value: d, label: `${d} days` }))
-
-function Business({ can, d }) {
-  const [days, setDays] = useState(30)
-  const query = useLoad(['home-report', days], () => rpc('report_business', { p_from: todayIST(1 - days), p_to: todayIST() }), { placeholderData: keepPreviousData })
-  const today = d.salesToday || []
+function FollowUpsDue({ d }) {
+  const [wa, setWa] = useState(null)
+  const query = useLoad(['my-followups'], () => get(from('followup_tasks').select('*').eq('status', 'open').lte('due_date', todayIST()).order('due_date').order('id').limit(4)), { tables: ['followup_tasks'] })
   return (
-    <>
-      <div className="flex flex-wrap items-end justify-between gap-3 pt-2">
-        <div><h2 className="font-display text-xl font-semibold text-brand-600">How the business is doing</h2>
-          <p className="text-sm text-slate-600">{today.some((s) => s.orders > 0) ? <>Today: {today.filter((s) => s.orders > 0).map((s) => `${s.channel} ${plural(s.orders, 'order')}${s.amount != null ? `, ${inr(s.amount, 0)}` : ''}`).join(' · ')}</> : 'No orders yet today'}</p></div>
-        <SegmentedControl options={RANGES} value={days} onChange={setDays} />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <Sales days={days} money={can('orders.value')} className="lg:col-span-2" />
-        <Channels query={query} days={days} />
-      </div>
-      <div className="grid gap-4 lg:grid-cols-3"><Recent className="lg:col-span-2" /><BestSellers query={query} days={days} /></div>
-    </>
+    <section>
+      <Title right={<Link to="/follow-ups" className="tap -my-3 flex items-center text-[13px] font-semibold text-brand-600">{d.followupsDue ? `${num(d.followupsDue)} left` : 'All follow-ups'}</Link>}>Follow-ups due today</Title>
+      <Part query={query} height="h-28">{(l) => (!l.length ? <Quiet>No follow-ups are due today.</Quiet> : <div className="space-y-2">{l.map((t) => (
+        <div key={t.id} className={line}>
+          <Link to="/follow-ups" className="min-w-0 flex-1"><span className="block truncate text-[15px] font-bold text-slate-900">{t.customer_name || t.title}</span><span className="mt-0.5 block truncate text-[13px] text-slate-500">{t.due_date < todayIST() && <span className="font-semibold text-danger-700">Due {fmtDate(t.due_date)} · </span>}{[t.customer_name && t.title, t.order_label].filter(Boolean).join(' · ')}</span></Link>
+          {t.phone_key && <><button type="button" aria-label={`WhatsApp ${t.customer_name}`} onClick={() => setWa(t)} className="tap flex shrink-0 items-center justify-center rounded-xl bg-ok-50 text-ok-700"><MessageCircle className="h-[22px] w-[22px]" /></button><a href={`tel:+91${t.phone_key}`} aria-label={`Call ${t.customer_name}`} className="tap flex shrink-0 items-center justify-center rounded-xl bg-brand-600 text-white"><Phone className="h-5 w-5" /></a></>}
+        </div>
+      ))}</div>)}</Part>
+      <WhatsAppSheet key={wa?.id} open={Boolean(wa)} onClose={() => setWa(null)} phoneKey={wa?.phone_key} vars={{ name: wa?.customer_name, order: wa?.order_label }} />
+    </section>
   )
 }
+
+function ManagerHome({ d }) {
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-6">
+      <div className="space-y-4"><AddOrder /><NeedWork d={d} /></div>
+      <div className="space-y-4"><FollowUpsDue d={d} /><Attention d={d} title="Also waiting" skip={['onHold', 'stale', 'followups', 'overdue']} extra /></div>
+    </div>
+  )
+}
+
+function SalesHome({ d }) {
+  const drafts = useLoad(['my-drafts'], () => get(from('invoices').select('id, customer_name_snapshot, created_at').eq('status', 'draft').order('created_at', { ascending: false }).limit(4)), { tables: ['invoices'] })
+  const recent = useLoad(['home-recent'], () => get(from('orders_view').select('*').order('created_at', { ascending: false }).order('id').limit(5)), { tables: ORDERS })
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-6">
+      <div className="space-y-4"><AddOrder /><FollowUpsDue d={d} /></div>
+      <div className="space-y-4">
+        <section><Title right={<Link to="/direct-orders" className="tap -my-3 flex items-center text-[13px] font-semibold text-brand-600">See all</Link>}>Draft direct orders</Title><Part query={drafts} height="h-20">{(l) => (l.length ? <div className="space-y-2">{l.map((t) => <Link key={t.id} to={`/direct-orders/${t.id}`} className={`${line} min-h-14 hover:bg-brand-50`}><span className="min-w-0 flex-1 truncate text-[15px] font-bold">{t.customer_name_snapshot}</span><span className="text-[13px] text-slate-500">{fmtDate(t.created_at)}</span><ChevronRight aria-hidden="true" className="h-[18px] w-[18px] text-slate-500" /></Link>)}</div> : <Quiet>No drafts are waiting.</Quiet>)}</Part></section>
+        <section><Title right={<Link to="/orders" className="tap -my-3 flex items-center text-[13px] font-semibold text-brand-600">See all</Link>}>Latest orders</Title><Part query={recent}>{(l) => (l.length ? <div className="space-y-2">{l.map((o) => <Link key={o.id} to={orderLink(o)} className={`${line} hover:bg-brand-50`}><span className="min-w-0 flex-1"><span className="flex flex-wrap items-center gap-2"><strong className="text-[15px]">{o.label}</strong><StatusBadge kind="order" value={o.status} className="!text-xs" /></span><span className="mt-1 block truncate text-[13px] text-slate-500">{o.customer_name || 'No name'} · {ago(o.created_at)}</span></span><ChevronRight aria-hidden="true" className="h-[18px] w-[18px] text-slate-500" /></Link>)}</div> : <Quiet>No orders yet.</Quiet>)}</Part></section>
+      </div>
+    </div>
+  )
+}
+
+// ---------- operations ----------
+const TOOLS = [['Stock', '/stock-move', Boxes], ['Scan', '/scan', ScanLine], ['Returns', '/returns', Undo2], ['Dispatch', '/dispatch', Truck]]
+function OperationsHome({ d }) {
+  const packed = useLoad(['home-packed', todayIST()], () => getAll(() => from('pack_checks').select('id').gte('at', startOf(todayIST()).toISOString()).order('id')).then((r) => r.length), { tables: ORDERS })
+  const next = useLoad(['home-next'], async () => {
+    const orders = await get(from('pack_orders_view').select('*').eq('stage', 'to_pack').eq('on_hold', false).eq('payment_problem', false).order('created_at').order('id').limit(4))
+    const items = orders.length ? await get(from('pack_items_view').select('order_id, quantity').in('order_id', orders.map((o) => o.id))) : []
+    return orders.map((o) => ({ ...o, items: items.filter((i) => i.order_id === o.id).reduce((s, i) => s + Number(i.quantity), 0) }))
+  }, { tables: ORDERS })
+  const total = (packed.data || 0) + d.toPack
+  return (
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:gap-6">
+      <div className="space-y-4">
+        <section aria-label="Packing" className="space-y-3 rounded-3xl bg-brand-600 px-5 py-[18px] text-white">
+          <div className="flex items-end justify-between gap-2">
+            <div><h2 className="text-[13px] uppercase tracking-[0.06em] text-[#d9cfa8]">To pack today</h2><p className="mt-1 flex items-baseline gap-2"><span className="font-display text-[52px] font-semibold leading-none">{num(d.toPack)}</span><span className="text-sm text-[#bfc9b5]">{d.toPack === 1 ? 'order' : 'orders'} left</span></p></div>
+            {d.overdue > 0 && <Link to="/pack?show=overdue" className="mb-1.5 rounded-xl bg-[#f9dda6] px-2.5 py-1.5 text-[13px] font-semibold text-[#6b3f00]">{num(d.overdue)} overdue</Link>}
+          </div>
+          {packed.data != null && total > 0 && <div><div aria-hidden="true" className="h-2 overflow-hidden rounded bg-[#34502f]"><div className="h-full rounded bg-gold" style={{ width: `${(packed.data / total) * 100}%` }} /></div><p className="mt-1.5 flex justify-between text-xs text-[#bfc9b5]"><span>{num(packed.data)} packed today</span><span>{num(total)} in all</span></p></div>}
+          {d.toPack > 0 ? <Link to={next.data?.[0] ? `/pack/${next.data[0].channel}/${next.data[0].id}` : '/pack'} className="flex min-h-[52px] items-center justify-center gap-2 rounded-[14px] bg-gold font-bold text-brand-600 hover:bg-[#d8b95f]"><ScanLine aria-hidden="true" className="h-[22px] w-[22px]" />Start packing</Link> : <p className="flex items-center gap-2 text-sm font-semibold text-[#bfe8b8]"><CircleCheck aria-hidden="true" className="h-5 w-5" />Everything is packed.</p>}
+        </section>
+        <nav aria-label="Quick tools" className="grid grid-cols-4 gap-2.5">{TOOLS.map(([label, to, Icon]) => <Link key={to} to={to} className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-2xl border border-slate-200 bg-white text-[13px] font-semibold hover:bg-brand-50"><span className="flex h-10 w-10 items-center justify-center rounded-xl bg-brand-50 text-brand-600"><Icon aria-hidden="true" className="h-[22px] w-[22px]" /></span>{label}</Link>)}</nav>
+      </div>
+      <div className="space-y-4">
+        <section>
+          <Title right={<Link to="/pack" className="tap -my-3 flex items-center gap-1 text-[13px] font-semibold text-brand-600">Oldest first<ArrowRight aria-hidden="true" className="h-4 w-4" /></Link>}>Pack next</Title>
+          <Part query={next}>{(l) => (l.length ? <div className="space-y-2">{l.map((o) => {
+            const late = hours(o.created_at) >= 24
+            return <Link key={o.id} to={`/pack/${o.channel}/${o.id}`} className={`${line} hover:bg-brand-50`}><span aria-hidden="true" className={`w-1.5 self-stretch rounded-full ${late ? 'bg-danger-600' : 'bg-gold'}`} /><span className="min-w-0 flex-1"><span className="flex items-center gap-2"><strong className="text-[15px]">{o.label}</strong><Badge tone={late ? 'danger' : 'warn'} className="!text-xs">{age(o.created_at)}</Badge></span><span className="mt-1 block truncate text-[13px] text-slate-500">{[`${num(o.items)} item${o.items === 1 ? '' : 's'}`, o.channel === 'shopify' ? 'Shopify' : 'Direct', o.shipping_address?.city].filter(Boolean).join(' · ')}</span></span><ChevronRight aria-hidden="true" className="h-[18px] w-[18px] text-slate-500" /></Link>
+          })}</div> : <Quiet>No orders are waiting. New ones appear here by themselves.</Quiet>)}</Part>
+        </section>
+        <Tiles list={[['Products low on stock', d.lowStock, '/products?filter=low-stock', 'danger'], ['Returns to inspect', d.returnsToInspect, '/returns', 'info']]} />
+        <Attention d={d} title="Also waiting" skip={['overdue', 'toPack', 'lowStock', 'returns']} extra />
+      </div>
+    </div>
+  )
+}
+
+const HOMES = { manager: ManagerHome, operations: OperationsHome, sales: SalesHome }
 
 export default function Home() {
-  const { member, can } = useTeamMember()
-  const role = member.accessRole
+  const { member } = useTeamMember()
+  const Screen = HOMES[member.accessRole] || OwnerHome
   const query = useLoad(['home'], () => rpc('home_summary'), { tables: TABLES, refetchInterval: 300000 })
   const notice = useLoad(['pinned'], () => get(from('team_notices').select('body').eq('pinned', true).is('hidden_at', null).limit(1)))
 
@@ -270,30 +319,14 @@ export default function Home() {
   }, [due, query])
 
   return (
-    <div className="pb-4">
-      <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 px-4 pb-3 pt-5 md:px-6">
-        <div>
-          <p className="text-sm text-slate-600">{weekday()}, {fmtDate(todayIST())}</p>
-          <h1 className="font-display text-3xl font-semibold leading-tight text-brand-600">Good {greeting()}, {member.name.split(' ')[0]}</h1>
-        </div>
-        <div className="flex w-full gap-2 sm:w-auto">{(ACTIONS[role] || OFFICE).map(([l, to], i) => <Button key={to} as={Link} to={to} size="sm" variant={role === 'sales' && !i ? 'primary' : 'outline'} className="flex-1 whitespace-nowrap">{l}</Button>)}</div>
-      </div>
+    <div className="pb-4 pt-3">
+      <div className="hidden px-6 pb-4 pt-3 md:block"><p className="text-sm text-slate-500">{todayLong()}</p><h1 className="font-display text-3xl font-semibold leading-tight text-slate-900">Good {greeting()}, {member.name.split(' ')[0]}</h1></div>
       <Loaded query={query}>{(d) => (
-        <div className="space-y-4 px-4 md:px-6">
-          {notice.data?.[0] && <Link to="/team-board" className="flex items-start gap-3 rounded-lg border border-gold bg-white p-4 text-sm text-slate-800"><Megaphone aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-600" /><span className="min-w-0 break-words">{notice.data[0].body}</span></Link>}
-          {can('orders.pack') && <Dispatch d={d} />}
-          {can('customers.view') && !can('approvals.admin')
-            ? <div className={`grid gap-4 ${can('orders.pack') ? 'lg:grid-cols-3' : 'lg:grid-cols-2'}`}>{can('orders.pack') && <Attention d={d} can={can} taskPanel />}<MyWork /></div>
-            : <div className="grid gap-4 lg:grid-cols-2"><Attention d={d} can={can} stockPanel /><LowStock /></div>}
-          {can('reports.view') ? <Business can={can} d={d} /> : <Recent />}
+        <div className="space-y-4 px-5 md:px-6">
+          {notice.data?.[0] && <Link to="/team-board" className="flex items-start gap-3 rounded-2xl border border-gold bg-white p-4 text-sm text-slate-800"><Megaphone aria-hidden="true" className="h-5 w-5 shrink-0 text-brand-600" /><span className="min-w-0 break-words">{notice.data[0].body}</span></Link>}
+          <Screen d={d} />
         </div>
       )}</Loaded>
     </div>
   )
-}
-
-const weekday = () => new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'Asia/Kolkata' }).format(new Date())
-function greeting() {
-  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Kolkata' }).format(new Date()))
-  return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
 }

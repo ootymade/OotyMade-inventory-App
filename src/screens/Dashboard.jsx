@@ -132,11 +132,11 @@ export default function Dashboard() {
 
   return (
     <div className="pb-6">
-      <div className="px-4 pb-3 pt-4">
+      <div className="px-5 pb-3 pt-4">
         <h1 className="font-display text-2xl font-semibold text-brand-600">Hi, {member.name.split(' ')[0]}</h1>
       </div>
 
-      <div className="px-4">
+      <div className="px-5">
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
           {tiles.map((t) => (
             <Tile key={t.to} {...t} />
@@ -146,7 +146,7 @@ export default function Dashboard() {
       </div>
 
       {summary.pinnedNotice && (
-        <div className="mt-4 px-4">
+        <div className="mt-4 px-5">
           <Link to="/team-board">
             <Card className="!p-3.5 flex items-start gap-2.5 ring-1 ring-brand-100">
               <PinIcon className="mt-0.5 h-4 w-4 shrink-0 text-brand-600" />
@@ -157,7 +157,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="mt-5 px-4">
+      <div className="mt-5 px-5">
         <p className="mb-2 text-sm font-semibold text-slate-500">Today&apos;s work</p>
         <div className="grid grid-cols-2 gap-3">
           {workCards.map((c) => (
@@ -170,7 +170,7 @@ export default function Dashboard() {
       </div>
 
       <AdminOnly>
-        <div className="mt-5 px-4">
+        <div className="mt-5 px-5">
           <p className="mb-2 text-sm font-semibold text-slate-500">Admin overview</p>
           <div className="grid grid-cols-3 gap-3">
             <Card className="!p-3.5">
@@ -191,7 +191,7 @@ export default function Dashboard() {
         </div>
       </AdminOnly>
 
-      <div className="mt-5 px-4">
+      <div className="mt-5 px-5">
         <p className="mb-2 text-sm font-semibold text-slate-500">Quick actions</p>
         <div className="grid grid-cols-3 gap-3">
           <Button variant="secondary" className="!flex-col !gap-1.5 !py-4 !px-1" onClick={() => navigate('/scan')}>
@@ -214,7 +214,7 @@ export default function Dashboard() {
       </div>
 
       {Object.keys(summary.todayByChannel).length > 0 && (
-        <div className="mt-5 px-4">
+        <div className="mt-5 px-5">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-500">Today&apos;s orders by channel</p>
             <Link to="/daily-orders" className="text-xs font-semibold text-brand-600">
@@ -235,7 +235,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <div className="mt-5 px-4">
+      <div className="mt-5 px-5">
         <div className="mb-2 flex items-center justify-between">
           <p className="text-sm font-semibold text-slate-500">Recent activity</p>
           <Link to="/movements" className="text-xs font-semibold text-brand-600">
@@ -265,7 +265,7 @@ export default function Dashboard() {
       </div>
 
       {summary.lowStockProducts.length > 0 && (
-        <div className="mt-5 px-4">
+        <div className="mt-5 px-5">
           <div className="mb-2 flex items-center justify-between">
             <p className="text-sm font-semibold text-slate-500">Low stock</p>
             <Link to="/products?filter=low-stock" className="text-xs font-semibold text-brand-600">

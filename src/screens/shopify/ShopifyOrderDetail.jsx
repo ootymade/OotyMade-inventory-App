@@ -170,7 +170,7 @@ export default function ShopifyOrderDetail() {
   return (
     <div>
       <PageHeader title={order.orderNumber} back />
-      <div className="space-y-4 px-4 pb-8 pt-2">
+      <div className="space-y-4 px-5 pb-8 pt-2">
 
       <Card className="space-y-2">
         <div className="flex items-center justify-between">

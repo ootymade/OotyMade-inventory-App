@@ -54,7 +54,7 @@ export function DataTable({ columns, rows, card, rowKey = (r) => r.id, caption }
   }) : rows
   return (
     <>
-      <div className={`${card ? 'hidden md:block' : ''} max-h-[75vh] overflow-auto rounded-lg border border-slate-200 bg-white`}>
+      <div className={`${card ? 'hidden md:block' : ''} max-h-[75vh] overflow-auto rounded-2xl border border-slate-200 bg-white`}>
         <table className="w-full text-left text-sm">
           {caption && <caption className="sr-only">{caption}</caption>}
           <thead className="sticky top-0 z-10 bg-slate-100 text-slate-700">
@@ -76,9 +76,9 @@ export function DataTable({ columns, rows, card, rowKey = (r) => r.id, caption }
 
 export function Stat({ label, value, tone, sub }) {
   return (
-    <div className="h-full rounded-lg border border-slate-200 bg-white p-4">
+    <div className="h-full rounded-2xl border border-slate-200 bg-white p-4">
       <p className="text-sm text-slate-600">{label}</p>
-      <p className={`mt-1 text-2xl font-semibold ${tone === 'danger' ? 'text-danger-700' : tone === 'warn' ? 'text-warn-700' : 'text-slate-900'}`}>{value}</p>
+      <p className={`mt-1 text-[28px] font-bold leading-tight ${tone === 'danger' ? 'text-danger-700' : tone === 'warn' ? 'text-warn-700' : 'text-slate-900'}`}>{value}</p>
       {sub && <p className="mt-0.5 text-xs text-slate-500">{sub}</p>}
     </div>
   )
@@ -86,7 +86,7 @@ export function Stat({ label, value, tone, sub }) {
 
 export const Section = ({ title, right, children }) => (
   <section>
-    <div className="mb-2 flex min-h-8 items-center justify-between gap-2"><h2 className="text-base font-semibold text-slate-800">{title}</h2>{right}</div>
+    <div className="mb-2 flex min-h-8 items-center justify-between gap-2"><h2 className="text-[15px] font-bold text-slate-900">{title}</h2>{right}</div>
     {children}
   </section>
 )

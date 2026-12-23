@@ -35,7 +35,7 @@ export default function MovementHistory() {
     <div>
       <PageHeader title="Movement history" back subtitle={`Last ${LIMIT} stock movements`} />
 
-      <div className="px-4 pt-3 pb-4">
+      <div className="px-5 pt-3 pb-4">
         {movements === null ? (
           <div className="space-y-2">
             {[0, 1, 2, 3].map((i) => (

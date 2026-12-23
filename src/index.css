@@ -2,23 +2,24 @@
 @import "@fontsource-variable/dm-sans";
 @import "@fontsource/playfair-display/600.css";
 
-/* Design tokens from the operations app plan: brand green for structure and
-   primary buttons, gold for small accents only, cream page, white cards, 1px
-   borders, 8px corners. slate-* is Tailwind's neutral scale re-valued, so every
-   existing class follows. slate-400 and darker pass WCAG AA as text on cream. */
+/* Design tokens from the owner's "mobile screens" design: green for structure
+   and main buttons, gold for accents, cream page, white cards with 16-20px
+   corners, tinted tiles for states. slate-* is Tailwind's neutral scale
+   re-valued, so every class follows. slate-400 and darker pass WCAG AA as text
+   on cream. */
 @theme {
   --color-slate-50: #f5efe0;
-  --color-slate-100: #f3eee3;
-  --color-slate-200: #e2dac7;
-  --color-slate-300: #a59b85;
-  --color-slate-400: #696150;
-  --color-slate-500: #5b5446;
-  --color-slate-600: #4a4439;
-  --color-slate-700: #38342b;
-  --color-slate-800: #28251e;
-  --color-slate-900: #1a1813;
+  --color-slate-100: #f1ebdb;
+  --color-slate-200: #e7dfcb;
+  --color-slate-300: #c9c2ac;
+  --color-slate-400: #5f6b5b;
+  --color-slate-500: #5a6757;
+  --color-slate-600: #4a5547;
+  --color-slate-700: #3a4837;
+  --color-slate-800: #263524;
+  --color-slate-900: #1b2a19;
 
-  --color-brand-50: #eef3ec;
+  --color-brand-50: #eef3e8;
   --color-brand-100: #d5e1d1;
   --color-brand-400: #6f9468;
   --color-brand-500: #3f6b38;
@@ -27,34 +28,36 @@
   --color-brand-900: #0e1d0c;
   --color-gold: #c9a84c;
 
-  --color-danger-50: #fcefed;
+  --color-danger-50: #fde7e5;
   --color-danger-500: #c93a2e;
-  --color-danger-600: #b02a1f;
-  --color-danger-700: #8f2018;
-  --color-warn-50: #fdf3dc;
+  --color-danger-600: #a8231b;
+  --color-danger-700: #971c15;
+  --color-warn-50: #fff1d6;
   --color-warn-500: #b46a00;
   --color-warn-600: #935600;
   --color-warn-700: #7a4700;
-  --color-ok-50: #e9f5ea;
+  --color-ok-50: #e3f2e6;
   --color-ok-500: #2f8a3c;
-  --color-ok-600: #24702f;
-  --color-ok-700: #1b5a25;
-  --color-info-50: #e8f0f8;
-  --color-info-700: #1f4f80;
+  --color-ok-600: #1b6a35;
+  --color-ok-700: #1b6a35;
+  --color-info-50: #e3eefb;
+  --color-info-700: #164a8a;
 
   --font-sans: "DM Sans Variable", system-ui, "Segoe UI", Roboto, Arial, sans-serif;
   --font-display: "Playfair Display", Georgia, serif;
-  --radius-lg: 8px;
-  --radius-xl: 8px;
-  --radius-2xl: 8px;
-  --radius-3xl: 8px;
+  --color-track: #eae3cf;
+  --color-field: #fbf8f0;
+  --radius-lg: 14px;
+  --radius-xl: 14px;
+  --radius-2xl: 16px;
+  --radius-3xl: 20px;
 }
 
 :root {
   color-scheme: light;
-  --nav-footprint: calc(72px + env(safe-area-inset-bottom));
+  --nav-footprint: calc(84px + env(safe-area-inset-bottom));
   --radius-sm: 6px;
-  --radius-md: 8px;
+  --radius-md: 12px;
 }
 
 html,
@@ -97,6 +100,10 @@ button {
   min-width: 48px;
 }
 
+/* The line that moves over the camera picture while scanning. */
+@keyframes sweep { from { top: 18%; } to { top: 80%; } }
+.sweep { top: 48%; animation: sweep 1.6s ease-in-out infinite alternate; }
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -136,3 +143,6 @@ button {
   color: #000;
   overflow-wrap: anywhere;
 }
+
+/* Playfair's default digits rise and fall; these sit level, easier to read. */
+.font-display { font-variant-numeric: lining-nums; }

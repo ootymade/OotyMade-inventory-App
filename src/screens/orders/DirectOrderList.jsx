@@ -49,7 +49,7 @@ export default function DirectOrderList({ embedded = false }) {
         />
       )}
 
-      <div className="px-4 pt-3">
+      <div className="px-5 pt-3">
         <SearchBox
           value={search}
           onChange={(e) => setSearch(e.target.value)}
@@ -57,7 +57,7 @@ export default function DirectOrderList({ embedded = false }) {
         />
       </div>
 
-      <div className="px-4 pt-3 pb-4">
+      <div className="px-5 pt-3 pb-4">
         {orders === null ? (
           <div className="space-y-2">
             {[0, 1, 2].map((i) => (

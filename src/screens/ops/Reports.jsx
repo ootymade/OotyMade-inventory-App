@@ -5,6 +5,7 @@ import { useTeamMember } from '../../context/TeamMemberContext.jsx'
 import { useToast } from '../../context/ToastContext.jsx'
 import { rpc } from '../../db/ops.js'
 import { exportCsv } from '../../lib/csv.js'
+import SalesTrend from '../../components/SalesTrend.jsx'
 import { useLoad, Loaded, DataTable, Section, Stat, TextLink } from '../../components/blocks.jsx'
 import { Button, Card, Field, Input, PageHeader, SegmentedControl } from '../../components/ui.jsx'
 import { fmtDate, inr, num, todayIST } from '../../lib/format.js'
@@ -45,9 +46,10 @@ export default function Reports() {
   return (
     <div>
       <PageHeader title="Reports" />
-      <div className="space-y-4 px-4 py-2">
+      <div className="space-y-4 px-5 py-2">
         <SegmentedControl options={RANGES} value={range} onChange={setRange} />
         {range === 'own' && <div className="grid grid-cols-2 gap-3"><Field label="From"><Input type="date" max={own.to} value={own.from} onChange={(e) => setOwn({ ...own, from: e.target.value })} /></Field><Field label="To"><Input type="date" min={own.from} value={own.to} onChange={(e) => setOwn({ ...own, to: e.target.value })} /></Field></div>}
+        {range !== 'own' && <SalesTrend days={Number(range)} money={can('orders.value')} />}
         <Loaded query={query}>{(d) => {
           const uncaptured = d.channels.reduce((s, c) => s + Number(c.uncaptured || 0), 0)
           const maxOrders = Math.max(1, ...d.channels.map((c) => Number(c.orders)))
@@ -59,7 +61,7 @@ export default function Reports() {
                 <Stat label="Dispatched within 24 hours" value={pct(d.dispatch.within24, d.dispatch.dispatched)} sub={d.dispatch.dispatched ? `Half went out within ${d.dispatch.medianHours} hours` : 'Measured from the day this app version went live'} />
                 <Stat label="Dispatched with tracking" value={pct(d.dispatch.withTracking, d.dispatch.dispatched)} />
               </div>
-              <Section title="Orders per day"><Card><DayChart days={d.days} from={from} to={to} /></Card></Section>
+              <Section title="Orders per day, all channels"><Card><DayChart days={d.days} from={from} to={to} /></Card></Section>
               <Section title="Sales by channel" right={<Export name="sales-by-channel" rows={d.channels} cols={[['Channel', (r) => r.channel], ['Orders', (r) => Number(r.orders)], ['Amount', (r) => (r.amount == null ? '' : Number(r.amount))]]} />}>
                 <DataTable caption="Sales by channel" rowKey={(r) => r.channel} rows={d.channels} columns={[{ key: 'c', label: 'Channel', sort: (r) => r.channel, render: (r) => <>{r.channel}<span className="mt-1 block h-1.5 w-full max-w-60 rounded bg-slate-100"><span className="block h-full rounded bg-brand-500" style={{ width: `${(r.orders / maxOrders) * 100}%` }} /></span></> }, { key: 'o', label: 'Orders', right: true, sort: (r) => Number(r.orders), render: (r) => num(r.orders) }, { key: 'a', label: 'Amount', right: true, sort: (r) => (r.amount == null ? null : Number(r.amount)), render: (r) => (r.amount == null ? 'Not recorded' : inr(r.amount, 0)) }]} />
                 <p className="mt-1 text-xs text-slate-600">Marketplaces show only the order counts typed into Daily orders. Each company is shown separately and amounts are not added together.</p>

@@ -183,7 +183,7 @@ export default function ShopifyOrderList({ embedded = false }) {
       )}
 
       <AdminOnly>
-        <div className="px-4 pt-2">
+        <div className="px-5 pt-2">
           <button
             onClick={() => {
               setShowSettings((s) => !s)
@@ -254,7 +254,7 @@ export default function ShopifyOrderList({ embedded = false }) {
         </div>
       </AdminOnly>
 
-      <div className="px-4 pb-1 pt-3">
+      <div className="px-5 pb-1 pt-3">
         <SegmentedControl
           options={STATUS_TABS}
           value={status}
@@ -269,7 +269,7 @@ export default function ShopifyOrderList({ embedded = false }) {
 
       {lastResult && (
         <AdminOnly>
-        <div className="px-4 pt-3">
+        <div className="px-5 pt-3">
           <Card className="!py-3 text-sm">
             <div className="flex items-center justify-between">
               <p className={`font-semibold ${lastResult.ok ? (lastResult.partial ? 'text-warn-600' : 'text-ok-600') : 'text-danger-600'}`}>
@@ -303,7 +303,7 @@ export default function ShopifyOrderList({ embedded = false }) {
         </AdminOnly>
       )}
 
-      <div className="mt-2 px-4 pb-4">
+      <div className="mt-2 px-5 pb-4">
         {orders === null ? (
           <div className="space-y-2 pt-2">
             {[0, 1, 2].map((i) => (
@@ -317,7 +317,7 @@ export default function ShopifyOrderList({ embedded = false }) {
             subtitle={status ? 'Try a different status' : 'Shopify orders will show up here once synced'}
           />
         ) : (
-          <ul className="divide-y divide-slate-100 rounded-2xl bg-white shadow-sm ring-1 ring-slate-100">
+          <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
             {orders.map((o) => (
               <li key={o.id}>
                 <Link to={`/shopify-orders/${o.id}`} className="flex items-center gap-3 px-4 py-3">

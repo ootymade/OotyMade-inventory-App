@@ -11,19 +11,19 @@ export function Button({
   ...props
 }) {
   const base =
-    'tap inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:opacity-50'
+    'tap inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:bg-[#cfcab8] disabled:text-[#4a5243] disabled:border-transparent'
   const sizes = {
     md: 'px-5 text-base',
-    lg: 'px-6 text-base',
+    lg: 'min-h-[54px] rounded-2xl px-6 text-base font-bold',
     sm: 'px-4 text-sm',
     icon: 'p-0',
   }
   const variants = {
     primary: 'bg-brand-600 text-white hover:bg-brand-700',
-    secondary: 'bg-slate-100 text-slate-800 hover:bg-slate-200',
+    secondary: 'bg-brand-50 text-brand-600 hover:bg-brand-100',
     danger: 'bg-danger-600 text-white hover:bg-danger-700',
     ghost: 'bg-transparent text-brand-700 px-3 hover:bg-brand-50',
-    outline: 'border border-slate-300 bg-white text-slate-700 hover:bg-slate-50',
+    outline: 'border-[1.5px] border-brand-600 bg-white text-brand-600 hover:bg-brand-50',
   }
   return <As className={`${base} ${sizes[size]} ${variants[variant]} ${className}`} {...props} />
 }
@@ -31,7 +31,7 @@ export function Button({
 export function Card({ className = '', ...props }) {
   return (
     <div
-      className={`rounded-lg border border-slate-200 bg-white p-4 ${className}`}
+      className={`rounded-2xl border border-slate-200 bg-white p-4 ${className}`}
       {...props}
     />
   )
@@ -51,7 +51,7 @@ export function Field({ label, hint, error, children }) {
 export function Input({ className = '', ...props }) {
   return (
     <input
-      className={`tap w-full rounded-[var(--radius-md)] border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
+      className={`tap w-full rounded-[var(--radius-md)] border-[1.5px] border-slate-300 bg-field px-4 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
       {...props}
     />
   )
@@ -60,7 +60,7 @@ export function Input({ className = '', ...props }) {
 export function Select({ className = '', children, ...props }) {
   return (
     <select
-      className={`tap w-full rounded-[var(--radius-md)] border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
+      className={`tap w-full rounded-[var(--radius-md)] border-[1.5px] border-slate-300 bg-field px-4 text-base text-slate-900 outline-none focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
       {...props}
     >
       {children}
@@ -71,7 +71,7 @@ export function Select({ className = '', children, ...props }) {
 export function Textarea({ className = '', ...props }) {
   return (
     <textarea
-      className={`w-full rounded-[var(--radius-md)] border border-slate-300 bg-white px-4 py-3 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
+      className={`w-full rounded-[var(--radius-md)] border-[1.5px] border-slate-300 bg-field px-4 py-3 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100 ${className}`}
       {...props}
     />
   )
@@ -82,7 +82,7 @@ export function Textarea({ className = '', ...props }) {
 // dot-less by default so they don't read as a status.
 export function Badge({ tone = 'slate', dot = false, children, className = '' }) {
   const tones = {
-    slate: 'border-slate-200 text-slate-600 bg-white',
+    slate: 'border-transparent text-slate-700 bg-[#e7e4d6]',
     brand: 'border-brand-100 text-brand-700 bg-brand-50',
     info: 'border-info-50 text-info-700 bg-info-50',
     danger: 'border-danger-50 text-danger-700 bg-danger-50',
@@ -99,7 +99,7 @@ export function Badge({ tone = 'slate', dot = false, children, className = '' })
   }
   return (
     <span
-      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border px-2 py-0.5 text-[13px] font-semibold ${tones[tone]} ${className}`}
+      className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-[9px] border px-2 py-0.5 text-[13px] font-semibold ${tones[tone]} ${className}`}
     >
       {dot && <span className={`h-[7px] w-[7px] shrink-0 rounded-full ${dotTones[tone]}`} />}
       {children}
@@ -123,23 +123,26 @@ export function StatusBadge({ kind, value, className = '' }) {
   )
 }
 
+// White circle for the icon buttons at the top of a screen.
+export const round = 'tap flex shrink-0 items-center justify-center rounded-full border border-slate-200 bg-white text-brand-600 hover:bg-brand-50'
+
 export function PageHeader({ title, subtitle, back, right }) {
   const navigate = useNavigate()
   return (
-    <div className="px-4 pb-2 pt-4 print:hidden">
-      <div className="flex items-center gap-2">
+    <div className="px-5 pb-2 pt-4 print:hidden">
+      <div className="flex items-center gap-3">
         {back && (
           <button
             onClick={() => navigate(-1)}
-            className="tap -ml-2 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-200"
+            className={round}
             aria-label="Back"
           >
-            <ChevronLeftIcon className="h-6 w-6" />
+            <ChevronLeftIcon className="h-5 w-5" />
           </button>
         )}
         <div className="min-w-0 flex-1">
-          <h1 className="font-display text-2xl font-semibold leading-tight text-brand-600">{title}</h1>
-          {subtitle && <p className="truncate text-sm text-slate-500">{subtitle}</p>}
+          <h1 className="font-display text-2xl font-semibold leading-tight text-slate-900">{title}</h1>
+          {subtitle && <p className="text-sm leading-snug text-slate-500">{subtitle}</p>}
         </div>
         {right}
       </div>
@@ -207,13 +210,12 @@ export function AdminOnly({ children, fallback = null }) {
   return member?.isAdmin ? children : fallback
 }
 
-// Replaces the app's four hand-rolled pill/tab row implementations
-// (Purchase Orders status tabs, Shopify status tabs, Daily Orders'
-// 30d/90d toggle, Stock In/Out toggle). Controlled: pass the current
-// `value` and an `onChange(nextValue)`.
+// Up to three choices sit side by side in one track; longer lists become a row
+// of pills that scrolls. Controlled: `value` and `onChange(nextValue)`.
 export function SegmentedControl({ options, value, onChange, className = '' }) {
+  if (options.length > 3) return <Chips options={options} value={value} onChange={onChange} className={className} scroll />
   return (
-    <div className={`flex gap-2 overflow-x-auto pb-0.5 ${className}`} role="tablist">
+    <div className={`flex gap-1 rounded-lg bg-track p-1 md:w-fit ${className}`} role="tablist">
       {options.map((opt) => (
         <button
           key={opt.value}
@@ -221,13 +223,39 @@ export function SegmentedControl({ options, value, onChange, className = '' }) {
           role="tab"
           aria-selected={value === opt.value}
           onClick={() => onChange(opt.value)}
-          className={`tap shrink-0 rounded-lg border px-4 text-sm font-semibold ${
-            value === opt.value ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-600'
-          }`}
+          className={`tap flex-1 whitespace-nowrap rounded-[11px] px-2 text-sm leading-tight md:min-w-32 md:px-4 ${value === opt.value ? 'bg-white font-bold text-slate-900 shadow-[0_1px_2px_rgba(30,58,26,0.15)]' : 'font-semibold text-slate-600 hover:text-slate-900'}`}
         >
           {opt.label}
         </button>
       ))}
+    </div>
+  )
+}
+
+export function Chips({ options, value, onChange, className = '', scroll, label }) {
+  return (
+    <div className={`flex gap-2 ${scroll ? 'overflow-x-auto pb-0.5' : 'flex-wrap'} ${className}`} role="group" aria-label={label}>
+      {options.map((opt) => (
+        <button
+          key={opt.value}
+          type="button"
+          aria-pressed={value === opt.value}
+          onClick={() => onChange(opt.value)}
+          className={`tap shrink-0 rounded-full border px-4 text-sm font-semibold ${value === opt.value ? 'border-brand-600 bg-brand-600 text-white' : 'border-slate-300 bg-white text-slate-900 hover:bg-brand-50'}`}
+        >
+          {opt.label}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+// The main button of a one-job screen: fixed to the bottom edge on phones
+// (Shell hides the menu bar there), in the page on larger screens.
+export function ActionBar({ children, className = '', outside }) {
+  return (
+    <div className={`no-print fixed inset-x-0 bottom-0 z-20 border-t border-slate-200 bg-white px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3.5 md:static md:rounded-2xl md:border md:p-4 ${outside ? 'md:mx-5 md:mt-2' : ''}`}>
+      <div className={`mx-auto max-w-5xl ${className}`}>{children}</div>
     </div>
   )
 }
@@ -240,7 +268,7 @@ export function SearchBox({ className = '', ...props }) {
       <SearchIcon className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
       <input
         type="search"
-        className="tap w-full rounded-[var(--radius-md)] border border-slate-300 bg-white py-0 pl-11 pr-4 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
+        className="tap w-full rounded-[var(--radius-md)] border-[1.5px] border-slate-300 bg-white py-0 pl-11 pr-4 text-base text-slate-900 outline-none placeholder:text-slate-400 focus:border-brand-600 focus:ring-2 focus:ring-brand-100"
         {...props}
       />
     </div>
@@ -259,7 +287,7 @@ export function Sheet({ open, onClose, title, children }) {
   return (
     <div role="dialog" aria-modal="true" aria-label={title} className="fixed inset-0 z-50 flex items-end justify-center md:items-center">
       <button aria-label="Close" onClick={onClose} className="absolute inset-0 bg-slate-900/40" />
-      <div className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-[var(--radius-lg)] bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:rounded-lg">
+      <div className="relative max-h-[85vh] w-full max-w-lg overflow-y-auto rounded-t-3xl bg-white p-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] md:rounded-3xl">
         <div className="mx-auto mb-4 h-1.5 w-10 shrink-0 rounded-full bg-slate-200" />
         {title && <h2 className="mb-3 text-lg font-bold text-slate-900">{title}</h2>}
         {children}

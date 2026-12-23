@@ -77,7 +77,7 @@ export default function Orders() {
   return (
     <div>
       <PageHeader title="Orders" right={can('invoices.draft') && <Button as={Link} to="/direct-orders/new" size="sm">New order</Button>} />
-      <div className="space-y-3 px-4 py-2">
+      <div className="space-y-3 px-5 py-2">
         <SearchBox aria-label="Search orders" placeholder="Order number, name, phone or tracking number" value={text} onChange={(e) => setText(e.target.value)} />
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           <Select aria-label="Status" value={f.status} onChange={(e) => set('status', e.target.value)}><option value="">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</Select>

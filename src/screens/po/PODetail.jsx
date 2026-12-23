@@ -152,7 +152,7 @@ export default function PODetail() {
         }
       />
 
-      <div className="space-y-4 px-4 pt-4">
+      <div className="space-y-4 px-5 pt-4">
         <div className="flex items-center justify-between">
           <StatusBadge kind="po" value={po.status} />
           <span className="text-sm text-slate-400">

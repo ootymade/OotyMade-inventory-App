@@ -164,7 +164,7 @@ export default function TeamNoticeBoard() {
   }
 
   return (
-    <div className="space-y-4 px-4 pb-8 pt-4">
+    <div className="space-y-4 px-5 pb-8 pt-4">
       <PageHeader title="Team Board" back />
 
       {status === 'not_setup' && (
@@ -218,7 +218,7 @@ export default function TeamNoticeBoard() {
       ) : (
         <div className="space-y-3">
           {notices.map((n) => (
-            <Card key={n.id} className={`space-y-1 ${n.hiddenAt ? 'bg-slate-50 ring-1 ring-slate-200' : ''}`}>
+            <Card key={n.id} className={`space-y-1 ${n.hiddenAt ? '!bg-slate-50' : ''}`}>
               {n.hiddenAt && (
                 <Badge tone="slate" className="mb-1">
                   Hidden{n.hiddenReason ? `: ${n.hiddenReason}` : ''}

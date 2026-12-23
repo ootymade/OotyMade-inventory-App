@@ -39,7 +39,7 @@ export default function InventoryHub() {
     },
     ops && { to: '/batches', icon: BoxIcon, title: 'Batches and expiry', subtitle: 'What to use first, add production' },
     ops && can('stock.request') && { to: '/counts', icon: ClipboardIcon, title: 'Stock count', subtitle: 'A few products a day' },
-    can('stock.request') && { to: '/stock-move', icon: PlusIcon, title: 'Stock in / out', subtitle: 'Record a stock movement' },
+    can('stock.request') && { to: '/stock-move', icon: PlusIcon, title: 'Update stock', subtitle: 'Receive, remove or set the count' },
     { to: '/scan', icon: ScanIcon, title: 'Scan', subtitle: 'Look up a product by barcode/QR' },
     ops && can('purchasing.view') && { to: '/reorder', icon: AlertIcon, title: 'Reorder suggestions', subtitle: 'What to buy next' },
     ops && can('purchasing.view') && { to: '/consignments', icon: TruckIcon, title: 'Consignments', subtitle: 'Blinkit and Amazon FBA' },
@@ -58,7 +58,7 @@ export default function InventoryHub() {
   return (
     <div className="pb-6">
       <PageHeader
-        title="Inventory"
+        title="Stock"
         right={
           <Link to="/scan">
             <Button size="sm" className="!px-3" aria-label="Scan">
@@ -69,11 +69,11 @@ export default function InventoryHub() {
         }
       />
 
-      <div className="px-4 pt-3">
+      <div className="px-5 pt-3">
         <Card className="!p-0 divide-y divide-slate-100">
           {rows.map(({ to, icon: Icon, title, subtitle, badge }) => (
             <Link key={to} to={to} className="flex items-center gap-3 px-4 py-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
                 <Icon className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
@@ -90,7 +90,7 @@ export default function InventoryHub() {
           <p className="mb-2 mt-5 px-1 text-sm font-semibold text-slate-500">Admin</p>
           <Card className="!p-0 divide-y divide-slate-100">
             <Link to="/data-sync" className="flex items-center gap-3 px-4 py-4">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-600">
+              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-brand-50 text-brand-600">
                 <SyncIcon className="h-5 w-5" />
               </div>
               <div className="min-w-0 flex-1">
